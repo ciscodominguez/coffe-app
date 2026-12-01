@@ -16,9 +16,9 @@ describe('AppComponent', () => {
     expect(app).toBeTruthy();
   });
 
-  it(`should have the 'COFE_APP' title`, () => {
+  it(`should have the 'COFFE_APP' title`, () => {
     const fixture = TestBed.createComponent(AppComponent);
     const app = fixture.componentInstance;
-    expect(app.title).toEqual('COFE_APP');
+    expect(app.title).toEqual('COFFE_APP');
   });
 });

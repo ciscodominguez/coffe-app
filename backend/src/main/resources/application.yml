@@ -1,4 +1,4 @@
-# COFE_APP backend — configuración.
+# COFFE_APP backend — configuración.
 #
 # Equivalente a apps/backend/src/config/env.validation.ts (zod) del backend
 # NestJS original: acá la validación "al bootear, falla rápido y claro" la
