@@ -1,0 +1,95 @@
+# Integración continua de COFFE_APP.
+#
+# En cada push y en cada PR contra main corre dos jobs en paralelo:
+#   - backend:  compila y corre TODOS los tests (unitarios + integración)
+#               contra un MySQL 8 real, igual que en la compu de cada uno.
+#   - frontend: instala dependencias, compila Angular y corre los tests (Vitest).
+#
+# La regla de protección de main (Settings → Branches) exige que los checks
+# "backend" y "frontend" estén en verde para poder mergear.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# Si llega un push nuevo a la misma rama/PR, cancela la corrida vieja.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci-root-password
+          MYSQL_DATABASE: cofe_app_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pci-root-password"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+
+      - name: mvn verify (compila + tests contra MySQL)
+        working-directory: backend
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_USERNAME: root
+          DB_PASSWORD: ci-root-password
+          # 40 caracteres: C03 hace obligatorio un JWT_SECRET de 32 o más.
+          JWT_SECRET: ci-jwt-secret-solo-para-tests-0123456789
+        run: mvn -B verify
+
+  frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: npm ci
+        run: npm ci
+
+      - name: Build
+        run: npx ng build
+
+      - name: Tests
+        run: npx ng test --watch=false
