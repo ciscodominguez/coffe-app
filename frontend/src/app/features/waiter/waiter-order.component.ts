@@ -276,7 +276,12 @@ export class WaiterOrderComponent implements OnInit, OnDestroy {
     return map;
   });
 
-  readonly activeProducts = computed(() => this.products().filter((product) => product.isActive));
+  readonly activeProducts = computed(() => {
+    const activeCategoryIds = new Set(this.categories().map((category) => category.id));
+    return this.products().filter(
+      (product) => product.isActive && (product.categoryId == null || activeCategoryIds.has(product.categoryId)),
+    );
+  });
 
   /** V11 — grupos de opciones de cada producto (solo los que tienen algo disponible para elegir). */
   private readonly groupsByProduct = computed(() => {
