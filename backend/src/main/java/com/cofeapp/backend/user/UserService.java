@@ -1,6 +1,7 @@
 package com.cofeapp.backend.user;
 
 import com.cofeapp.backend.common.context.TenantContext;
+import com.cofeapp.backend.common.exception.BadRequestException;
 import com.cofeapp.backend.common.exception.ConflictException;
 import com.cofeapp.backend.common.exception.ForbiddenException;
 import com.cofeapp.backend.common.exception.NotFoundException;
@@ -10,6 +11,7 @@ import com.cofeapp.backend.user.dto.CreateUserRequest;
 import com.cofeapp.backend.user.dto.UpdateUserRequest;
 import com.cofeapp.backend.user.dto.UserResponse;
 import java.util.List;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -69,20 +71,38 @@ public class UserService {
   @Transactional
   public UserResponse update(String id, UpdateUserRequest request) {
     User existing = findOneOrThrow(id);
+    boolean isSelf = existing.getId().equals(tenantContext.getUserId());
+    boolean roleChanges = request.getRole() != null && request.getRole() != existing.getRole();
+    boolean locationChanges =
+        request.getLocationId() != null && !Objects.equals(request.getLocationId(), existing.getLocationId());
+    boolean deactivates = Boolean.FALSE.equals(request.getIsActive()) && Boolean.TRUE.equals(existing.getIsActive());
+
+    // Nadie se cambia su propio rol: un dueño que se baja a sí mismo puede
+    // dejar el café sin dueño, y un ADMIN no se puede autopromover.
+    if (isSelf && roleChanges) {
+      throw new BadRequestException("No podés cambiar tu propio rol.");
+    }
 
     // V9: cambiarle la contraseña a alguien o darlo de baja/alta es
     // "gestionarlo": un ADMIN no puede hacerlo sobre un OWNER/ADMIN (mismo
-    // criterio que asignar esos roles). La propia contraseña se cambia con
-    // POST /auth/change-password (pide la actual), no por acá.
+    // criterio que asignar esos roles).
     if (request.getPassword() != null || request.getIsActive() != null) {
-      if (existing.getId().equals(tenantContext.getUserId())) {
-        throw new ForbiddenException("Tu propia contraseña se cambia desde \"Mi cuenta\".");
-      }
       assertCanAssignRole(existing.getRole(), existing.getRole());
     }
-
     if (request.getRole() != null) {
       assertCanAssignRole(request.getRole(), existing.getRole());
+    }
+
+    // Antes que el chequeo de "uno mismo": si el único dueño se quiere dar
+    // de baja, el motivo real es este y no el de la contraseña.
+    if (existing.getRole() == UserRole.OWNER && (roleChanges || deactivates)) {
+      assertNotLastActiveOwner();
+    }
+
+    // La propia contraseña se cambia con POST /auth/change-password (pide la
+    // actual) y uno no se da de baja a sí mismo: nada de eso va por acá.
+    if (isSelf && (request.getPassword() != null || request.getIsActive() != null)) {
+      throw new ForbiddenException("Tu propia contraseña se cambia desde \"Mi cuenta\".");
     }
 
     if (request.getEmail() != null) existing.setEmail(request.getEmail().trim().toLowerCase());
@@ -90,6 +110,11 @@ public class UserService {
     if (request.getLastName() != null) existing.setLastName(request.getLastName());
     if (request.getRole() != null) existing.setRole(request.getRole());
     if (request.getLocationId() != null) existing.setLocationId(request.getLocationId());
+    // El rol y el local viajan dentro del token: si cambian, los tokens que
+    // ya tiene dejan de servir y tiene que volver a entrar. Si no, un ADMIN
+    // al que se le baja el rol seguiría siendo ADMIN hasta que le venza el
+    // token (8 h). Mismo mecanismo que al cambiar la contraseña.
+    if (roleChanges || locationChanges) existing.revokeSessions();
     if (request.getIsActive() != null) {
       if (Boolean.FALSE.equals(request.getIsActive())) existing.revokeSessions(); // V9: afuera al instante.
       existing.setIsActive(request.getIsActive());
@@ -121,6 +146,9 @@ public class UserService {
     }
 
     assertCanAssignRole(existing.getRole(), existing.getRole());
+    if (existing.getRole() == UserRole.OWNER && Boolean.TRUE.equals(existing.getIsActive())) {
+      assertNotLastActiveOwner();
+    }
     existing.setIsActive(false);
     existing.revokeSessions(); // V9: sale de la app al instante, no cuando le vence el token.
     return UserResponse.from(userRepository.save(existing));
@@ -133,6 +161,18 @@ public class UserService {
     return userRepository
         .findByIdScoped(id)
         .orElseThrow(() -> new NotFoundException("No se encontró el usuario " + id + "."));
+  }
+
+  /**
+   * El café nunca se queda sin un OWNER activo: es el único que puede
+   * gestionar a los demás dueños/admins y la suscripción. Se llama solo
+   * cuando el usuario que se está tocando es un OWNER activo que deja de
+   * serlo (cambio de rol o baja), así que si el contador da 1, es él.
+   */
+  private void assertNotLastActiveOwner() {
+    if (userRepository.countByRoleAndIsActiveTrue(UserRole.OWNER) <= 1) {
+      throw new ConflictException("El café tiene que tener al menos un dueño activo.");
+    }
   }
 
   /**

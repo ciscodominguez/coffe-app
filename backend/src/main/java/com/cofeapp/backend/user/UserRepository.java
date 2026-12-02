@@ -1,6 +1,7 @@
 package com.cofeapp.backend.user;
 
 import com.cofeapp.backend.domain.User;
+import com.cofeapp.backend.domain.enums.UserRole;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -41,4 +42,11 @@ public interface UserRepository extends JpaRepository<User, String> {
   List<User> findAllByOrderByCreatedAtAsc();
 
   List<User> findAllByIsActiveTrueOrderByCreatedAtAsc();
+
+  /**
+   * Cuántos usuarios activos tienen ese rol en el café actual (el filtro de
+   * Hibernate lo restringe al tenant, igual que las demás queries). Usado
+   * para no dejar el café sin ningún OWNER activo.
+   */
+  long countByRoleAndIsActiveTrue(UserRole role);
 }
