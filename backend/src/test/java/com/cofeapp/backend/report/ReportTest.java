@@ -11,6 +11,8 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import org.junit.jupiter.api.DisplayName;
@@ -67,6 +69,40 @@ class ReportTest extends IntegrationTest {
 
     String discounts = sheets.get("xl/worksheets/sheet5.xml");
     assertThat(discounts).contains("Cliente frecuente &amp; amigo &lt;3", "Todo el pedido", "<v>810.00</v>");
+
+    // Ninguna fila de ninguna hoja tiene más celdas que su encabezado (si no, todo queda corrido).
+    for (int n = 1; n <= 5; n++) {
+      String sheet = sheets.get("xl/worksheets/sheet" + n + ".xml");
+      int headerCells = countCells(sheet, 1);
+      for (int row = 2; row <= countRows(sheet); row++) {
+        assertThat(countCells(sheet, row)).as("hoja %d, fila %d", n, row).isLessThanOrEqualTo(headerCells);
+      }
+    }
+  }
+
+  @Test
+  @DisplayName("Cierres de caja: cada valor queda debajo de su encabezado (Contado, Diferencia) y la fila Total no se corre")
+  void closingsColumnsAligned() throws Exception {
+    Tenant cafe = newBusiness();
+    Staff cocina = newStaff(cafe, "KITCHEN");
+    String latte = newProduct(cafe, "Latte", "2500");
+    String caja = openCash(cafe.token(), cafe.locationId(), "1000");
+    JsonNode order = createOrder(cafe.token(), cafe.locationId(), null, item(latte, 1));
+    pay(cafe.token(), id(order), "CASH", "2500", 201);
+    deliver(cafe, cocina, id(order));
+    // Esperado: 1000 + 2500 = 3500. Contado: 3000 → diferencia −500.
+    post(cafe.token(), "/cash-sessions/" + caja + "/close", Map.of("countedCashAmount", 3000), 200);
+
+    String closings = download(cafe.token(), null, 200).get("xl/worksheets/sheet4.xml");
+
+    assertThat(valueUnderHeader(closings, "App", 2)).isEqualTo("0.00");
+    assertThat(valueUnderHeader(closings, "Efectivo", 2)).isEqualTo("2500.00");
+    assertThat(valueUnderHeader(closings, "Esperado en caja", 2)).isEqualTo("3500.00");
+    assertThat(valueUnderHeader(closings, "Contado", 2)).isEqualTo("3000.00");
+    assertThat(valueUnderHeader(closings, "Diferencia", 2)).isEqualTo("-500.00");
+    // La fila Total (fila 3) suma Diferencia debajo de "Diferencia", no Contado.
+    assertThat(valueUnderHeader(closings, "Diferencia", 3)).isEqualTo("-500.00");
+    assertThat(countCells(closings, 2)).isEqualTo(countCells(closings, 1));
   }
 
   @Test
@@ -142,5 +178,23 @@ class ReportTest extends IntegrationTest {
 
   private static int countRows(String sheetXml) {
     return sheetXml.split("<row ", -1).length - 1;
+  }
+
+  /** Cantidad de celdas {@code <c>} de la fila {@code rowNumber} (1 = encabezado). */
+  private static int countCells(String sheetXml, int rowNumber) {
+    Matcher row = Pattern.compile("<row r=\"" + rowNumber + "\".*?</row>", Pattern.DOTALL).matcher(sheetXml);
+    assertThat(row.find()).as("fila %d existe", rowNumber).isTrue();
+    return row.group().split("<c ", -1).length - 1;
+  }
+
+  /** El valor de la celda de la fila {@code rowNumber} que está en la misma columna que el encabezado {@code header}. */
+  private static String valueUnderHeader(String sheetXml, String header, int rowNumber) {
+    Matcher title =
+        Pattern.compile("<c r=\"([A-Z]+)1\"[^>]*><is><t[^>]*>" + Pattern.quote(header) + "</t>").matcher(sheetXml);
+    assertThat(title.find()).as("encabezado %s existe", header).isTrue();
+    Matcher cell =
+        Pattern.compile("<c r=\"" + title.group(1) + rowNumber + "\"[^>]*>.*?<v>(.*?)</v>", Pattern.DOTALL).matcher(sheetXml);
+    assertThat(cell.find()).as("celda %s%d existe", title.group(1), rowNumber).isTrue();
+    return cell.group(1);
   }
 }
