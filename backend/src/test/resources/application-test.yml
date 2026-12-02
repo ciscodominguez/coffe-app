@@ -18,6 +18,9 @@ spring:
     clean-disabled: false
 
 app:
+  jwt:
+    # Fijo para que los tests no dependan del .env de cada uno (40 caracteres).
+    secret: test-jwt-secret-fijo-para-los-tests-0123
   platform:
     admin-email: superadmin@test.local
     admin-password: clave-superadmin-1

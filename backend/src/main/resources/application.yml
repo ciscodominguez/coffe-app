@@ -2,9 +2,9 @@
 #
 # Equivalente a apps/backend/src/config/env.validation.ts (zod) del backend
 # NestJS original: acá la validación "al bootear, falla rápido y claro" la
-# hace Spring Boot solo, porque cada variable sin default (JWT_SECRET) es
-# obligatoria y el arranque explota si falta — no hace falta un validador
-# a mano.
+# hace Spring Boot: JWT_SECRET no tiene valor por defecto y JwtProperties
+# está anotada con @Validated, así que si falta o tiene menos de 32
+# caracteres el backend no arranca y el error dice por qué.
 #
 # `spring.config.import` carga un archivo `.env` (formato KEY=VALUE, igual
 # que el del proyecto original) si existe junto al jar/al correr `mvn
@@ -84,7 +84,9 @@ server:
 
 app:
   jwt:
-    secret: ${JWT_SECRET:reemplazar-por-un-secreto-largo-y-aleatorio-de-al-menos-32-caracteres}
+    # Sin valor por defecto A PROPÓSITO: uno escrito acá sería público (está
+    # en GitHub) y cualquiera podría firmar tokens válidos. Ver JwtProperties.
+    secret: ${JWT_SECRET}
     expiration: ${JWT_EXPIRES_IN:8h}
   cors:
     origin: ${CORS_ORIGIN:http://localhost:4200}
