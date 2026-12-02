@@ -435,8 +435,9 @@ public class OrderService {
     if (appPayment && !order.isFromChannel()) {
       throw new BadRequestException("El cobro \"App\" es solo para pedidos de apps de delivery.");
     }
+    // Con lock: un cobro y el cierre de la caja del mismo turno se ponen en fila.
     CashSession cashSession =
-        cashSessionRepository.findByLocationIdAndStatus(order.getLocationId(), CashSessionStatus.OPEN).orElse(null);
+        cashSessionRepository.findByLocationIdAndStatusForUpdate(order.getLocationId(), CashSessionStatus.OPEN).orElse(null);
     if (cashSession == null && !appPayment) {
       throw new ConflictException("Abrí la caja del local antes de registrar un cobro.");
     }
