@@ -95,13 +95,13 @@ class ReportTest extends IntegrationTest {
 
     String closings = download(cafe.token(), null, 200).get("xl/worksheets/sheet4.xml");
 
-    assertThat(valueUnderHeader(closings, "App", 2)).isEqualTo("0.00");
-    assertThat(valueUnderHeader(closings, "Efectivo", 2)).isEqualTo("2500.00");
-    assertThat(valueUnderHeader(closings, "Esperado en caja", 2)).isEqualTo("3500.00");
-    assertThat(valueUnderHeader(closings, "Contado", 2)).isEqualTo("3000.00");
-    assertThat(valueUnderHeader(closings, "Diferencia", 2)).isEqualTo("-500.00");
+    assertThat(new BigDecimal(valueUnderHeader(closings, "App", 2))).isEqualByComparingTo("0.00");
+    assertThat(new BigDecimal(valueUnderHeader(closings, "Efectivo", 2))).isEqualByComparingTo("2500.00");
+    assertThat(new BigDecimal(valueUnderHeader(closings, "Esperado en caja", 2))).isEqualByComparingTo("3500.00");
+    assertThat(new BigDecimal(valueUnderHeader(closings, "Contado", 2))).isEqualByComparingTo("3000.00");
+    assertThat(new BigDecimal(valueUnderHeader(closings, "Diferencia", 2))).isEqualByComparingTo("-500.00");
     // La fila Total (fila 3) suma Diferencia debajo de "Diferencia", no Contado.
-    assertThat(valueUnderHeader(closings, "Diferencia", 3)).isEqualTo("-500.00");
+    assertThat(new BigDecimal(valueUnderHeader(closings, "Diferencia", 3))).isEqualByComparingTo("-500.00");
     assertThat(countCells(closings, 2)).isEqualTo(countCells(closings, 1));
   }
 
