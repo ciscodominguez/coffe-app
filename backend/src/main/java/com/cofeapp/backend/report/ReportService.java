@@ -365,10 +365,10 @@ public class ReportService {
 
   private void closingsSheet(XlsxWriter book, Context ctx, List<CashSessionResponse> closings) {
     XlsxWriter.Sheet sheet =
-        book.sheet("Cierres de caja").widths(18, 17, 18, 17, 18, 12, 13, 13, 13, 14, 13, 13, 12, 12, 14, 13, 12, 30);
+        book.sheet("Cierres de caja").widths(18, 17, 18, 17, 18, 12, 13, 13, 13, 14, 13, 13, 12, 12, 12, 14, 13, 12, 30);
     sheet.header(
         "Local", "Abrió el", "Abrió", "Cerró el", "Cerró", "Inicial", "Efectivo", "Débito", "Crédito",
-        "Transferencia", "QR", "Otro", "Ingresos", "Egresos", "Esperado en caja", "Contado", "Diferencia", "Notas");
+        "Transferencia", "QR", "Otro", "App", "Ingresos", "Egresos", "Esperado en caja", "Contado", "Diferencia", "Notas");
     for (CashSessionResponse session : closings) {
       List<Cell> cells = new ArrayList<>();
       cells.add(Cell.text(ctx.locationName(session.locationId())));
@@ -389,7 +389,7 @@ public class ReportService {
       cells.add(Cell.text(session.notes()));
       sheet.row(cells.toArray(Cell[]::new));
     }
-    sheet.totals("Total", new int[] {6, 7, 8, 9, 10, 11, 12, 13, 16});
+    sheet.totals("Total", new int[] {6, 7, 8, 9, 10, 11, 12, 13, 14, 17});
   }
 
   private void discountsSheet(
