@@ -152,7 +152,7 @@ public class CashSessionService {
 
   @Transactional
   public CashMovementResponse addMovement(String cashSessionId, CreateCashMovementRequest request) {
-    CashSession session = findOneOrThrow(cashSessionId);
+    CashSession session = findOneForUpdateOrThrow(cashSessionId);
     assertOpen(session);
 
     CashMovement movement = new CashMovement();
@@ -178,7 +178,9 @@ public class CashSessionService {
    */
   @Transactional
   public CashSessionResponse close(String cashSessionId, CloseCashSessionRequest request) {
-    CashSession session = findOneOrThrow(cashSessionId);
+    // Lock pesimista: un segundo cierre (o un cobro) espera a que termine
+    // este, y después de tomar el lock se vuelve a verificar que siga OPEN.
+    CashSession session = findOneForUpdateOrThrow(cashSessionId);
     assertOpen(session);
     if (qrChargeRepository.existsByLocationIdAndStatus(session.getLocationId(), QrChargeStatus.PENDING)) {
       // Si se cerrara ahora y el cliente paga el QR después, ese cobro no
@@ -254,6 +256,12 @@ public class CashSessionService {
     locationRepository
         .findByIdScoped(locationId)
         .orElseThrow(() -> new NotFoundException("No se encontró el local " + locationId + "."));
+  }
+
+  private CashSession findOneForUpdateOrThrow(String id) {
+    return cashSessionRepository
+        .findByIdScopedForUpdate(id)
+        .orElseThrow(() -> new NotFoundException("No se encontró el turno de caja " + id + "."));
   }
 
   private CashSession findOneOrThrow(String id) {
