@@ -7,6 +7,7 @@ import com.cofeapp.backend.common.exception.ForbiddenException;
 import com.cofeapp.backend.common.exception.NotFoundException;
 import com.cofeapp.backend.domain.User;
 import com.cofeapp.backend.domain.enums.UserRole;
+import com.cofeapp.backend.location.LocationRepository;
 import com.cofeapp.backend.user.dto.CreateUserRequest;
 import com.cofeapp.backend.user.dto.UpdateUserRequest;
 import com.cofeapp.backend.user.dto.UserResponse;
@@ -34,12 +35,14 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserService {
 
   private final UserRepository userRepository;
+  private final LocationRepository locationRepository;
   private final PasswordEncoder passwordEncoder;
   private final TenantContext tenantContext;
 
   @Transactional
   public UserResponse create(CreateUserRequest request) {
     assertCanAssignRole(request.getRole(), null);
+    assertLocationExists(request.getLocationId());
 
     User user = new User();
     user.setEmail(request.getEmail().trim().toLowerCase());
@@ -98,6 +101,8 @@ public class UserService {
     if (existing.getRole() == UserRole.OWNER && (roleChanges || deactivates)) {
       assertNotLastActiveOwner();
     }
+
+    assertLocationExists(request.getLocationId());
 
     // La propia contraseña se cambia con POST /auth/change-password (pide la
     // actual) y uno no se da de baja a sí mismo: nada de eso va por acá.
@@ -161,6 +166,18 @@ public class UserService {
     return userRepository
         .findByIdScoped(id)
         .orElseThrow(() -> new NotFoundException("No se encontró el usuario " + id + "."));
+  }
+
+  /**
+   * El local tiene que existir y ser de ESTE café. Sin esto, un id inventado
+   * hacía saltar la clave foránea y el usuario veía "Ya existe un usuario
+   * con ese email" (mentira), y un local de otro café se aceptaba.
+   * {@code findByIdScoped} ya filtra por café, así que el local ajeno
+   * también da "no existe" y no revela nada del otro negocio.
+   */
+  private void assertLocationExists(String locationId) {
+    if (locationId == null) return;
+    locationRepository.findByIdScoped(locationId).orElseThrow(() -> new NotFoundException("No existe ese local."));
   }
 
   /**

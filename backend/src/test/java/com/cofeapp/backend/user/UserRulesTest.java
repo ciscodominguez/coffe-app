@@ -4,12 +4,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.cofeapp.backend.support.IntegrationTest;
 import com.fasterxml.jackson.databind.JsonNode;
+import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** Cambios de rol seguros: la sesión vieja se corta y el café nunca queda sin dueño. */
-@DisplayName("Usuarios: roles y sesiones")
+/**
+ * Cambios de rol seguros (la sesión vieja se corta y el café nunca queda sin
+ * dueño) y local válido al crear o editar usuarios.
+ */
+@DisplayName("Usuarios: roles, sesiones y local")
 class UserRulesTest extends IntegrationTest {
 
   @Test
@@ -86,5 +91,47 @@ class UserRulesTest extends IntegrationTest {
     get(socio.token(), "/auth/me", 401);
     get(otroSocio.token(), "/auth/me", 401);
     get(cafe.token(), "/auth/me", 200);
+  }
+
+  @Test
+  @DisplayName("Un local inventado da 404 'No existe ese local' (y no el error de email)")
+  void unknownLocationIs404() throws Exception {
+    Tenant cafe = newBusiness();
+    Staff mozo = newStaff(cafe, "WAITER");
+    String inventado = UUID.randomUUID().toString();
+
+    JsonNode alCrear = post(cafe.token(), "/users", newUserBody(inventado), 404);
+    assertThat(alCrear.get("message").asText()).isEqualTo("No existe ese local.");
+
+    JsonNode alEditar = patch(cafe.token(), "/users/" + mozo.userId(), Map.of("locationId", inventado), 404);
+    assertThat(alEditar.get("message").asText()).isEqualTo("No existe ese local.");
+  }
+
+  @Test
+  @DisplayName("Un local de otro café también da 404, al crear y al editar")
+  void otherBusinessLocationIs404() throws Exception {
+    Tenant cafe = newBusiness();
+    Tenant otroCafe = newBusiness();
+    Staff mozo = newStaff(cafe, "WAITER");
+
+    JsonNode alCrear = post(cafe.token(), "/users", newUserBody(otroCafe.locationId()), 404);
+    assertThat(alCrear.get("message").asText()).isEqualTo("No existe ese local.");
+
+    patch(cafe.token(), "/users/" + mozo.userId(), Map.of("locationId", otroCafe.locationId()), 404);
+
+    // El mozo sigue en su local y con la sesión viva: el PATCH rechazado no cambió nada.
+    JsonNode me = get(mozo.token(), "/auth/me");
+    assertThat(me.get("locationId").asText()).isEqualTo(cafe.locationId());
+  }
+
+  private static Map<String, Object> newUserBody(String locationId) {
+    Map<String, Object> body = new HashMap<>();
+    body.put("email", "mozo-" + unique() + "@test.local");
+    body.put("password", PASSWORD);
+    body.put("firstName", "Empleado");
+    body.put("lastName", "Prueba");
+    body.put("role", "WAITER");
+    body.put("locationId", locationId);
+    return body;
   }
 }
