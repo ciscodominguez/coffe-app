@@ -1,10 +1,13 @@
 package com.cofeapp.backend.stock;
 
 import com.cofeapp.backend.common.context.TenantContext;
+import com.cofeapp.backend.common.exception.ConflictException;
 import com.cofeapp.backend.common.exception.NotFoundException;
 import com.cofeapp.backend.domain.Ingredient;
 import com.cofeapp.backend.domain.IngredientStock;
 import com.cofeapp.backend.domain.IngredientStockAdjustment;
+import com.cofeapp.backend.domain.OptionGroup;
+import com.cofeapp.backend.domain.OptionItem;
 import com.cofeapp.backend.domain.OrderItem;
 import com.cofeapp.backend.domain.Product;
 import com.cofeapp.backend.domain.ProductRecipeItem;
@@ -13,12 +16,16 @@ import com.cofeapp.backend.domain.ProductStockAdjustment;
 import com.cofeapp.backend.domain.User;
 import com.cofeapp.backend.domain.enums.StockMode;
 import com.cofeapp.backend.location.LocationRepository;
+import com.cofeapp.backend.option.OptionGroupRepository;
+import com.cofeapp.backend.option.OptionItemRepository;
 import com.cofeapp.backend.product.ProductRepository;
 import com.cofeapp.backend.product.dto.ProductResponse;
 import com.cofeapp.backend.stock.dto.AdjustStockRequest;
 import com.cofeapp.backend.stock.dto.CreateIngredientRequest;
 import com.cofeapp.backend.stock.dto.IngredientResponse;
 import com.cofeapp.backend.stock.dto.IngredientStockLevelResponse;
+import com.cofeapp.backend.stock.dto.IngredientUsageResponse;
+import com.cofeapp.backend.stock.dto.IngredientUsageResponse.UsedBy;
 import com.cofeapp.backend.stock.dto.ProductRecipeItemResponse;
 import com.cofeapp.backend.stock.dto.ProductStockLevelResponse;
 import com.cofeapp.backend.stock.dto.RecipeItemInput;
@@ -27,11 +34,13 @@ import com.cofeapp.backend.stock.dto.UpdateIngredientRequest;
 import com.cofeapp.backend.stock.dto.UpdateProductStockConfigRequest;
 import com.cofeapp.backend.user.UserRepository;
 import java.math.BigDecimal;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -70,6 +79,8 @@ public class StockService {
   private final ProductStockRepository productStockRepository;
   private final ProductRecipeItemRepository productRecipeItemRepository;
   private final ProductStockAdjustmentRepository productStockAdjustmentRepository;
+  private final OptionItemRepository optionItemRepository;
+  private final OptionGroupRepository optionGroupRepository;
   private final LocationRepository locationRepository;
   private final UserRepository userRepository;
   private final TenantContext tenantContext;
@@ -113,8 +124,84 @@ public class StockService {
     if (request.getName() != null) ingredient.setName(request.getName());
     if (request.getUnit() != null) ingredient.setUnit(request.getUnit());
     if (request.getMinStock() != null) ingredient.setMinStock(request.getMinStock());
-    if (request.getIsActive() != null) ingredient.setIsActive(request.getIsActive());
+    if (request.getIsActive() != null) {
+      boolean deactivating = Boolean.TRUE.equals(ingredient.getIsActive()) && !request.getIsActive();
+      if (deactivating && !Boolean.TRUE.equals(request.getConfirmDeactivate())) {
+        assertNotInUse(ingredient);
+      }
+      ingredient.setIsActive(request.getIsActive());
+    }
     return IngredientResponse.from(ingredientRepository.save(ingredient));
+  }
+
+  /**
+   * Productos activos con receta que usan el insumo y opciones que lo gastan.
+   * Solo cuentan los productos en modo {@code RECIPE}: al pasar a otro modo
+   * la receta se borra (ver {@link #updateProductStockConfig}).
+   */
+  public IngredientUsageResponse ingredientUsage(String ingredientId) {
+    findIngredientOrThrow(ingredientId);
+
+    List<String> productIds =
+        productRecipeItemRepository.findAllByIngredientId(ingredientId).stream()
+            .map(ProductRecipeItem::getProductId)
+            .distinct()
+            .toList();
+    List<UsedBy> products =
+        productIds.isEmpty()
+            ? List.of()
+            : productRepository.findAllByIdInScoped(productIds).stream()
+                .filter(p -> Boolean.TRUE.equals(p.getIsActive()) && p.getStockMode() == StockMode.RECIPE)
+                .sorted(Comparator.comparing(Product::getName, String.CASE_INSENSITIVE_ORDER))
+                .map(p -> new UsedBy(p.getId(), p.getName()))
+                .toList();
+
+    List<OptionItem> optionItems = optionItemRepository.findAllByIngredientId(ingredientId);
+    Map<String, String> groupNames =
+        optionItems.isEmpty()
+            ? Map.of()
+            : optionGroupRepository
+                .findAllByIdInScoped(optionItems.stream().map(OptionItem::getGroupId).collect(Collectors.toSet()))
+                .stream()
+                .collect(Collectors.toMap(OptionGroup::getId, OptionGroup::getName));
+    List<UsedBy> options =
+        optionItems.stream()
+            .map(
+                item -> {
+                  String group = groupNames.get(item.getGroupId());
+                  return new UsedBy(item.getId(), group == null ? item.getName() : item.getName() + " (" + group + ")");
+                })
+            .sorted(Comparator.comparing(UsedBy::name, String.CASE_INSENSITIVE_ORDER))
+            .toList();
+
+    return new IngredientUsageResponse(products, options);
+  }
+
+  /**
+   * Un insumo inactivo se sigue descontando en cada venta mientras esté en
+   * una receta u opción ({@link #applyStockDelta} no mira {@code isActive}),
+   * pero deja de verse en los niveles de stock. Por eso se pide confirmar.
+   */
+  private void assertNotInUse(Ingredient ingredient) {
+    IngredientUsageResponse usage = ingredientUsage(ingredient.getId());
+    if (!usage.inUse()) return;
+    List<String> names =
+        Stream.concat(usage.products().stream(), usage.options().stream()).map(UsedBy::name).toList();
+    throw new ConflictException(
+        "Lo usan: "
+            + summarizeNames(names)
+            + ". Si lo desactivás, se va a seguir descontando cada vez que se vendan, pero no va a aparecer en los"
+            + " niveles de stock. Para que deje de descontarse, sacalo de esas recetas u opciones.");
+  }
+
+  /** "Latte", "Latte y Capuchino", "Latte, Capuchino y Mocha"… con hasta 5 nombres y "y N más" para el resto. */
+  static String summarizeNames(List<String> names) {
+    int max = 5;
+    if (names.size() > max) {
+      return String.join(", ", names.subList(0, max)) + " y " + (names.size() - max) + " más";
+    }
+    if (names.size() == 1) return names.get(0);
+    return String.join(", ", names.subList(0, names.size() - 1)) + " y " + names.get(names.size() - 1);
   }
 
   // ---------------------------------------------------------------------

@@ -29,6 +29,19 @@ export interface UpdateIngredientInput {
   unit?: string;
   minStock?: number | null;
   isActive?: boolean;
+  /** Hace falta en `true` para desactivar un insumo que está en recetas u opciones (si no, el backend responde 409). */
+  confirmDeactivate?: boolean;
+}
+
+/** Espejo de {@code stock/dto/IngredientUsageResponse.java} — productos activos con receta y opciones que usan un insumo. */
+export interface IngredientUsageResponse {
+  products: IngredientUsedBy[];
+  options: IngredientUsedBy[];
+}
+
+export interface IngredientUsedBy {
+  id: string;
+  name: string;
 }
 
 /**

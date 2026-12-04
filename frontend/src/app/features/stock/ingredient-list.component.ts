@@ -6,6 +6,7 @@ import { LocationService } from '../../core/services/business.service';
 import {
   IngredientResponse,
   IngredientStockLevelResponse,
+  IngredientUsageResponse,
   ProductStockLevelResponse,
   StockAdjustmentResponse,
 } from '../../core/models/stock.model';
@@ -115,6 +116,9 @@ export class IngredientListComponent implements OnInit {
     minStock: this.fb.control<number | null>(null),
   });
 
+  /** Insumo en uso que se quiere dar de baja: se muestra quién lo usa y se pide confirmar. */
+  readonly deactivateCandidate = signal<{ ingredient: IngredientResponse; usage: IngredientUsageResponse } | null>(null);
+
   // ---- Ajuste manual — panel único, gateado por id de insumo o de producto ----
   readonly adjustingIngredientId = signal<string | null>(null);
   readonly adjustingProductId = signal<string | null>(null);
@@ -210,10 +214,46 @@ export class IngredientListComponent implements OnInit {
   /** Baja lógica — sin DELETE físico, mismo criterio que Categorías/Productos (ver el Javadoc de {@code Ingredient} del backend: un insumo usado en una receta no puede desaparecer sin romperla). */
   async toggleActive(ingredient: IngredientResponse): Promise<void> {
     if (this.saving()) return;
+    if (ingredient.isActive) {
+      // Antes de dar de baja, mirar si alguna receta u opción lo usa: en ese caso se pide confirmar.
+      this.saving.set(true);
+      try {
+        const usage = await this.stockService.ingredientUsage(ingredient.id);
+        if (usage.products.length > 0 || usage.options.length > 0) {
+          this.editingId.set(null);
+          this.deactivateCandidate.set({ ingredient, usage });
+          return;
+        }
+      } catch (error) {
+        this.toast.error(extractErrorMessage(error, 'No se pudo revisar dónde se usa el insumo.'));
+        return;
+      } finally {
+        this.saving.set(false);
+      }
+    }
+    await this.applyActive(ingredient, false);
+  }
+
+  cancelDeactivate(): void {
+    this.deactivateCandidate.set(null);
+  }
+
+  async confirmDeactivate(): Promise<void> {
+    const candidate = this.deactivateCandidate();
+    if (!candidate) return;
+    await this.applyActive(candidate.ingredient, true);
+    this.deactivateCandidate.set(null);
+  }
+
+  private async applyActive(ingredient: IngredientResponse, confirmDeactivate: boolean): Promise<void> {
+    if (this.saving()) return;
     this.saving.set(true);
     this.errorMessage.set(null);
     try {
-      await this.stockService.updateIngredient(ingredient.id, { isActive: !ingredient.isActive });
+      await this.stockService.updateIngredient(ingredient.id, {
+        isActive: !ingredient.isActive,
+        ...(confirmDeactivate ? { confirmDeactivate: true } : {}),
+      });
       this.editingId.set(null);
       await this.reload();
       this.toast.info(ingredient.isActive ? `"${ingredient.name}" dado de baja.` : `"${ingredient.name}" reactivado.`);
