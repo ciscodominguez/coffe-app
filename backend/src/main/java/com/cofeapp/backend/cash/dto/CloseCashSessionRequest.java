@@ -1,6 +1,7 @@
 package com.cofeapp.backend.cash.dto;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -24,6 +25,7 @@ public class CloseCashSessionRequest {
    */
   @NotNull
   @DecimalMin(value = "0.0", inclusive = true, message = "countedCashAmount no puede ser negativo.")
+  @Digits(integer = 8, fraction = 2, message = "El importe admite hasta 8 cifras enteras y 2 decimales.")
   private BigDecimal countedCashAmount;
 
   /**
@@ -39,6 +41,7 @@ public class CloseCashSessionRequest {
   private String postnetBatchNumber;
 
   @DecimalMin(value = "0.0", inclusive = true, message = "postnetReportedAmount no puede ser negativo.")
+  @Digits(integer = 8, fraction = 2, message = "El importe admite hasta 8 cifras enteras y 2 decimales.")
   private BigDecimal postnetReportedAmount;
 
   @Size(max = 1000)

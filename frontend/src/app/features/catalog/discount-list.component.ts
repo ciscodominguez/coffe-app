@@ -96,6 +96,9 @@ export class DiscountListComponent implements OnInit {
     const value = this.value();
     if (!name) return this.editorError.set('Ponele un nombre (por ejemplo "Jubilados").');
     if (!value || value <= 0) return this.editorError.set('Poné cuánto descuenta (mayor a 0).');
+    if (value > 99999999.99 || !/^\d+(?:\.\d{1,2})?$/.test(String(value))) {
+      return this.editorError.set('El importe admite hasta 8 cifras enteras y 2 decimales.');
+    }
     if (this.type() === 'PERCENTAGE' && value > 100) return this.editorError.set('Un porcentaje no puede pasar del 100%.');
 
     const input: SaveDiscountInput = {

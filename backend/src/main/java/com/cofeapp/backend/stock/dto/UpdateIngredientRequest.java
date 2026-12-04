@@ -1,5 +1,6 @@
 package com.cofeapp.backend.stock.dto;
 
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
@@ -12,6 +13,7 @@ import lombok.Setter;
 public class UpdateIngredientRequest {
 
   @Size(min = 1, max = 150)
+  @Pattern(regexp = "(?sU).*\\S.*", message = "El nombre no puede estar vacío.")
   private String name;
 
   @Size(min = 1, max = 20)

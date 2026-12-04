@@ -101,7 +101,7 @@ public class StockService {
   @Transactional
   public IngredientResponse createIngredient(CreateIngredientRequest request) {
     Ingredient ingredient = new Ingredient();
-    ingredient.setName(request.getName());
+    ingredient.setName(request.getName().strip());
     ingredient.setUnit(request.getUnit());
     ingredient.setMinStock(request.getMinStock());
     return IngredientResponse.from(ingredientRepository.save(ingredient));
@@ -110,7 +110,7 @@ public class StockService {
   @Transactional
   public IngredientResponse updateIngredient(String id, UpdateIngredientRequest request) {
     Ingredient ingredient = findIngredientOrThrow(id);
-    if (request.getName() != null) ingredient.setName(request.getName());
+    if (request.getName() != null) ingredient.setName(request.getName().strip());
     if (request.getUnit() != null) ingredient.setUnit(request.getUnit());
     if (request.getMinStock() != null) ingredient.setMinStock(request.getMinStock());
     if (request.getIsActive() != null) ingredient.setIsActive(request.getIsActive());

@@ -84,11 +84,11 @@
       <div class="form-grid">
         <div class="field">
           <label for="from">Desde la mesa</label>
-          <input id="from" type="number" inputmode="numeric" min="1" [ngModel]="fromNumber()" (ngModelChange)="fromNumber.set(+$event || 0)" />
+          <input id="from" type="number" inputmode="numeric" min="1" max="50" [ngModel]="fromNumber()" (ngModelChange)="fromNumber.set(+$event || 0)" />
         </div>
         <div class="field">
           <label for="to">Hasta la mesa</label>
-          <input id="to" type="number" inputmode="numeric" min="1" [ngModel]="toNumber()" (ngModelChange)="toNumber.set(+$event || 0)" />
+          <input id="to" type="number" inputmode="numeric" min="1" max="50" [ngModel]="toNumber()" (ngModelChange)="toNumber.set(+$event || 0)" />
         </div>
       </div>
       <p class="muted small">Se van a crear {{ manyCount() }} {{ manyCount() === 1 ? 'mesa' : 'mesas' }}. Las que ya existan se saltean.</p>
@@ -96,7 +96,7 @@
       <div class="form-grid">
         <div class="field">
           <label for="num">Número</label>
-          <input id="num" type="number" inputmode="numeric" min="1" [ngModel]="newNumber()" (ngModelChange)="newNumber.set(+$event || 0)" />
+          <input id="num" type="number" inputmode="numeric" min="1" max="50" [ngModel]="newNumber()" (ngModelChange)="newNumber.set(+$event || 0)" />
         </div>
         <div class="field">
           <label for="label">Nombre <span class="muted">(opcional)</span></label>
@@ -107,7 +107,7 @@
 
     <div class="field">
       <label for="cap">Lugares por mesa <span class="muted">(opcional)</span></label>
-      <input id="cap" type="number" inputmode="numeric" min="1" [ngModel]="newCapacity()" (ngModelChange)="newCapacity.set($event === '' || $event === null ? null : +$event)" />
+      <input id="cap" type="number" inputmode="numeric" min="1" max="50" [ngModel]="newCapacity()" (ngModelChange)="newCapacity.set($event === '' || $event === null ? null : +$event)" />
     </div>
 
     @if (formError()) {
@@ -129,11 +129,11 @@
       <div class="form-grid">
         <div class="field">
           <label for="e-num">Número</label>
-          <input id="e-num" type="number" inputmode="numeric" min="1" [ngModel]="editNumber()" (ngModelChange)="editNumber.set(+$event || 0)" />
+          <input id="e-num" type="number" inputmode="numeric" min="1" max="50" [ngModel]="editNumber()" (ngModelChange)="editNumber.set(+$event || 0)" />
         </div>
         <div class="field">
           <label for="e-cap">Lugares</label>
-          <input id="e-cap" type="number" inputmode="numeric" min="1" [ngModel]="editCapacity()" (ngModelChange)="editCapacity.set($event === '' || $event === null ? null : +$event)" />
+          <input id="e-cap" type="number" inputmode="numeric" min="1" max="50" [ngModel]="editCapacity()" (ngModelChange)="editCapacity.set($event === '' || $event === null ? null : +$event)" />
         </div>
       </div>
       <div class="field">

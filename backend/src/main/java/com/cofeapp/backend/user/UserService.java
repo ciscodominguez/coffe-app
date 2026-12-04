@@ -42,8 +42,8 @@ public class UserService {
     User user = new User();
     user.setEmail(request.getEmail().trim().toLowerCase());
     user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
-    user.setFirstName(request.getFirstName());
-    user.setLastName(request.getLastName());
+    user.setFirstName(request.getFirstName().strip());
+    user.setLastName(request.getLastName().strip());
     user.setRole(request.getRole());
     user.setLocationId(request.getLocationId());
 
@@ -86,8 +86,8 @@ public class UserService {
     }
 
     if (request.getEmail() != null) existing.setEmail(request.getEmail().trim().toLowerCase());
-    if (request.getFirstName() != null) existing.setFirstName(request.getFirstName());
-    if (request.getLastName() != null) existing.setLastName(request.getLastName());
+    if (request.getFirstName() != null) existing.setFirstName(request.getFirstName().strip());
+    if (request.getLastName() != null) existing.setLastName(request.getLastName().strip());
     if (request.getRole() != null) existing.setRole(request.getRole());
     if (request.getLocationId() != null) existing.setLocationId(request.getLocationId());
     if (request.getIsActive() != null) {
