@@ -2,8 +2,10 @@ package com.cofeapp.backend.dashboard;
 
 import com.cofeapp.backend.common.exception.BadRequestException;
 import com.cofeapp.backend.dashboard.dto.DashboardSummaryResponse;
+import com.cofeapp.backend.dashboard.dto.SeriesPoint;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -35,6 +37,26 @@ public class DashboardController {
   public DashboardSummaryResponse summary(
       @RequestParam String locationId, @RequestParam String from, @RequestParam String to) {
     return dashboardService.summary(locationId, parseInstant(from, "from"), parseInstant(to, "to"));
+  }
+
+  /** Ventas y cantidad de pedidos por día ({@code DAY}) o por hora del día ({@code HOUR}), para los gráficos. */
+  @GetMapping("/series")
+  @PreAuthorize("hasAnyAuthority('OWNER', 'ADMIN', 'SUPERVISOR')")
+  public List<SeriesPoint> series(
+      @RequestParam String locationId,
+      @RequestParam String from,
+      @RequestParam String to,
+      @RequestParam String groupBy) {
+    return dashboardService.series(
+        locationId, parseInstant(from, "from"), parseInstant(to, "to"), parseGroupBy(groupBy));
+  }
+
+  private DashboardService.GroupBy parseGroupBy(String value) {
+    try {
+      return DashboardService.GroupBy.valueOf(value.toUpperCase());
+    } catch (IllegalArgumentException e) {
+      throw new BadRequestException("\"groupBy\" tiene que ser DAY o HOUR.");
+    }
   }
 
   private Instant parseInstant(String value, String paramName) {

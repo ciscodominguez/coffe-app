@@ -3,6 +3,7 @@ package com.cofeapp.backend.dashboard;
 import com.cofeapp.backend.common.exception.BadRequestException;
 import com.cofeapp.backend.common.exception.NotFoundException;
 import com.cofeapp.backend.dashboard.dto.DashboardSummaryResponse;
+import com.cofeapp.backend.dashboard.dto.SeriesPoint;
 import com.cofeapp.backend.dashboard.dto.TopProductResponse;
 import com.cofeapp.backend.domain.Order;
 import com.cofeapp.backend.domain.OrderItem;
@@ -13,10 +14,15 @@ import com.cofeapp.backend.location.LocationRepository;
 import com.cofeapp.backend.order.OrderItemRepository;
 import com.cofeapp.backend.order.OrderPaymentRepository;
 import com.cofeapp.backend.order.OrderRepository;
+import com.cofeapp.backend.report.ReportService;
 import com.cofeapp.backend.stock.StockService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
@@ -71,6 +77,13 @@ import org.springframework.stereotype.Service;
 public class DashboardService {
 
   private static final int TOP_PRODUCTS_LIMIT = 5;
+  private static final int MAX_SERIES_DAYS = 92;
+
+  /** Cómo se agrupan las ventas de {@link #series}. */
+  public enum GroupBy {
+    DAY,
+    HOUR
+  }
 
   private final OrderRepository orderRepository;
   private final OrderItemRepository orderItemRepository;
@@ -108,6 +121,55 @@ public class DashboardService {
         salesByMethod,
         stockService.ingredientLevels(locationId).stream().filter(level -> level.belowMinimum()).toList(),
         stockService.productLevels(locationId).stream().filter(level -> level.belowMinimum()).toList());
+  }
+
+  /**
+   * Ventas y pedidos por día o por hora del día, con el mismo criterio de
+   * "venta cerrada" que {@link #summary} (así los totales del gráfico
+   * coinciden con los del Inicio). Se agrupa en Java con la zona de {@link
+   * ReportService#DEFAULT_ZONE}. {@code DAY} devuelve todos los días del
+   * rango (con 0 los que no tuvieron ventas); {@code HOUR} devuelve las 24
+   * horas (0 a 23) sumando todos los días. Rango máximo: 92 días.
+   */
+  public List<SeriesPoint> series(String locationId, Instant from, Instant to, GroupBy groupBy) {
+    assertLocationExists(locationId);
+    if (!from.isBefore(to)) {
+      throw new BadRequestException("\"from\" tiene que ser anterior a \"to\".");
+    }
+    if (ChronoUnit.DAYS.between(from, to) > MAX_SERIES_DAYS) {
+      throw new BadRequestException("El rango no puede superar los " + MAX_SERIES_DAYS + " días.");
+    }
+
+    List<Order> orders =
+        orderRepository.findAllByLocationIdAndStatusAndClosedAtBetween(locationId, OrderStatus.DELIVERED, from, to);
+
+    Map<String, BigDecimal> totals = new LinkedHashMap<>();
+    Map<String, Long> counts = new LinkedHashMap<>();
+    if (groupBy == GroupBy.HOUR) {
+      for (int hour = 0; hour < 24; hour++) {
+        String label = String.format("%02d", hour);
+        totals.put(label, BigDecimal.ZERO);
+        counts.put(label, 0L);
+      }
+    } else {
+      LocalDate start = from.atZone(ReportService.DEFAULT_ZONE).toLocalDate();
+      LocalDate end = to.atZone(ReportService.DEFAULT_ZONE).toLocalDate();
+      for (LocalDate day = start; !day.isAfter(end); day = day.plusDays(1)) {
+        totals.put(day.toString(), BigDecimal.ZERO);
+        counts.put(day.toString(), 0L);
+      }
+    }
+
+    for (Order order : orders) {
+      ZonedDateTime closed = order.getClosedAt().atZone(ReportService.DEFAULT_ZONE);
+      String label = groupBy == GroupBy.HOUR ? String.format("%02d", closed.getHour()) : closed.toLocalDate().toString();
+      totals.merge(label, order.getTotal(), BigDecimal::add);
+      counts.merge(label, 1L, Long::sum);
+    }
+
+    List<SeriesPoint> points = new ArrayList<>();
+    totals.forEach((label, total) -> points.add(new SeriesPoint(label, total, counts.get(label))));
+    return points;
   }
 
   /** Top 5 por cantidad vendida — ver el Javadoc de la clase. */
