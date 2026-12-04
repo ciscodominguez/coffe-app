@@ -219,6 +219,53 @@
   </div>
 </app-modal>
 
+<!-- Dar de baja un insumo que está en recetas u opciones -->
+<app-modal
+  [open]="!!deactivateCandidate()"
+  [title]="'¿Dar de baja ' + (deactivateCandidate()?.ingredient.name ?? '') + '?'"
+  size="narrow"
+  [dismissable]="!saving()"
+  (closed)="cancelDeactivate()"
+>
+  @if (deactivateCandidate(); as candidate) {
+    <div class="stack">
+      @if (candidate.usage.products.length > 0) {
+        <div>
+          <p>Lo usan estos productos:</p>
+          <ul class="usage-list">
+            @for (product of candidate.usage.products; track product.id) {
+              <li>{{ product.name }}</li>
+            }
+          </ul>
+        </div>
+      }
+      @if (candidate.usage.options.length > 0) {
+        <div>
+          <p>Y estas opciones:</p>
+          <ul class="usage-list">
+            @for (option of candidate.usage.options; track option.id) {
+              <li>{{ option.name }}</li>
+            }
+          </ul>
+        </div>
+      }
+      <div class="alert alert-warning">
+        <app-icon name="alert" [size]="18" />
+        <div class="alert-body">
+          Si lo das de baja, se va a seguir descontando cada vez que se vendan, pero no va a aparecer en el stock.
+          Para que deje de descontarse, sacalo de esas recetas u opciones.
+        </div>
+      </div>
+    </div>
+  }
+  <div modal-footer>
+    <button type="button" class="btn btn-ghost" [disabled]="saving()" (click)="cancelDeactivate()">Cancelar</button>
+    <button type="button" class="btn btn-danger" [disabled]="saving()" (click)="confirmDeactivate()">
+      {{ saving() ? 'Dando de baja…' : 'Desactivar igual' }}
+    </button>
+  </div>
+</app-modal>
+
 <!-- Ajustar stock -->
 <app-modal
   [open]="!!adjustTarget()"

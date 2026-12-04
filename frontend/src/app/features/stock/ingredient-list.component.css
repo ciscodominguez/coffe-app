@@ -121,3 +121,8 @@
 .quick .chip {
   min-height: 34px;
 }
+
+.usage-list {
+  margin: 0.25rem 0 0;
+  padding-left: 1.25rem;
+}

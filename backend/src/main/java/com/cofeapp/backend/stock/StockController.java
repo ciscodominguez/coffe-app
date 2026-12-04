@@ -5,6 +5,7 @@ import com.cofeapp.backend.stock.dto.AdjustStockRequest;
 import com.cofeapp.backend.stock.dto.CreateIngredientRequest;
 import com.cofeapp.backend.stock.dto.IngredientResponse;
 import com.cofeapp.backend.stock.dto.IngredientStockLevelResponse;
+import com.cofeapp.backend.stock.dto.IngredientUsageResponse;
 import com.cofeapp.backend.stock.dto.ProductRecipeItemResponse;
 import com.cofeapp.backend.stock.dto.ProductStockLevelResponse;
 import com.cofeapp.backend.stock.dto.StockAdjustmentResponse;
@@ -68,6 +69,13 @@ public class StockController {
   @PreAuthorize(MANAGEMENT)
   public IngredientResponse updateIngredient(@PathVariable String id, @Valid @RequestBody UpdateIngredientRequest request) {
     return stockService.updateIngredient(id, request);
+  }
+
+  /** Productos y opciones que usan el insumo — la pantalla lo consulta antes de desactivarlo. */
+  @GetMapping("/ingredients/{id}/usage")
+  @PreAuthorize(MANAGEMENT)
+  public IngredientUsageResponse ingredientUsage(@PathVariable String id) {
+    return stockService.ingredientUsage(id);
   }
 
   @GetMapping("/ingredients/levels")

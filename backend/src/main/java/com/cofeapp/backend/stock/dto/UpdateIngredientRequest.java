@@ -21,4 +21,11 @@ public class UpdateIngredientRequest {
   private BigDecimal minStock;
 
   private Boolean isActive;
+
+  /**
+   * Para desactivar un insumo que todavía está en recetas u opciones hay que
+   * mandar {@code true}: sin esto el backend responde 409 con la lista de
+   * productos que lo usan (ver {@code StockService#updateIngredient}).
+   */
+  private Boolean confirmDeactivate;
 }
