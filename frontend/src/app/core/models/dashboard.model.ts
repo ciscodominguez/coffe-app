@@ -35,3 +35,15 @@ export const DASHBOARD_PERIOD_LABELS: Readonly<Record<DashboardPeriod, string>> 
   week: 'Esta semana',
   month: 'Este mes',
 };
+
+/** Espejo de {@code dashboard/dto/SeriesPoint.java}: ventas y pedidos por día (`label` = fecha) o por hora (`label` = 00…23). */
+export interface SeriesPoint {
+  label: string;
+  salesTotal: number;
+  orderCount: number;
+}
+
+export type SeriesGroupBy = 'DAY' | 'HOUR';
+
+/** Cantidad de días del gráfico de ventas por día. */
+export type SeriesDays = 7 | 30;
