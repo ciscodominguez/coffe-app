@@ -153,21 +153,49 @@
               @if (salesByMethodEntries().length === 0) {
                 <p class="empty-inline">Todavía no hay cobros en este período.</p>
               } @else {
-                <ul class="methods">
-                  @for (entry of salesByMethodEntries(); track entry[0]) {
-                    <li>
-                      <div class="row-between">
-                        <span>{{ paymentMethodLabels[entry[0]] }}</span>
-                        <span><strong class="money">$ {{ entry[1] | number: '1.0-0' }}</strong> <span class="muted small pct">{{ share(entry[1]) }}%</span></span>
-                      </div>
-                      <div class="bar-track"><div class="bar-fill" [style.width.%]="share(entry[1])"></div></div>
-                    </li>
-                  }
-                </ul>
+                <app-bar-chart [points]="methodPoints()" [ariaLabel]="methodsAriaLabel()" />
               }
             </div>
           </section>
         </div>
+
+        <!-- Gráficos -->
+        <div class="charts-head">
+          <h2>Ventas por día y horas pico</h2>
+          <div class="segmented" role="group" aria-label="Días del gráfico">
+            @for (days of seriesDaysOptions; track days) {
+              <button type="button" [class.active]="seriesDays() === days" (click)="onSeriesDaysChange(days)">
+                Últimos {{ days }} días
+              </button>
+            }
+          </div>
+        </div>
+
+        @if (seriesError()) {
+          <div class="alert alert-danger"><app-icon name="alert" /><div class="alert-body">{{ seriesError() }}</div></div>
+        } @else if (!loadingSeries() && !hasSeriesSales()) {
+          <app-empty-state
+            icon="info"
+            title="Todavía no hay ventas para graficar"
+            text="Cuando entregues pedidos en estos días, vas a ver acá las ventas por día y las horas pico."
+            [compact]="true"
+          />
+        } @else {
+          <div class="grid-2" [class.dim]="loadingSeries()">
+            <section class="card">
+              <div class="card-header"><span class="card-title">Ventas por día</span></div>
+              <div class="card-body">
+                <app-line-chart [points]="dailyPoints()" [ariaLabel]="dailyAriaLabel()" />
+              </div>
+            </section>
+            <section class="card">
+              <div class="card-header"><span class="card-title">Horas pico (pedidos por hora)</span></div>
+              <div class="card-body">
+                <app-bar-chart [points]="hourlyPoints()" [ariaLabel]="peakHourAriaLabel()" />
+              </div>
+            </section>
+          </div>
+        }
 
         @if (lowStockCount() > 0) {
           <section class="card low-stock">
