@@ -134,10 +134,16 @@ public abstract class IntegrationTest {
     body.put("password", PASSWORD);
     body.put("firstName", "Empleado");
     body.put("lastName", role);
+    body.put("dni", randomDni());
     body.put("role", role);
     body.put("locationId", tenant.locationId());
     JsonNode user = post(tenant.token(), "/users", body, 201);
     return new Staff(login(email, PASSWORD), user.get("id").asText(), email);
+  }
+
+  /** DNI válido de 8 números (C11: obligatorio al crear personal, único por café). */
+  protected static String randomDni() {
+    return String.valueOf(ThreadLocalRandom.current().nextInt(10_000_000, 100_000_000));
   }
 
   protected String login(String email, String password) throws Exception {

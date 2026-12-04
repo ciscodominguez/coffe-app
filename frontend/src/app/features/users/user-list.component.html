@@ -37,16 +37,36 @@
             }
           </strong>
           <span class="muted small email">{{ user.email }}</span>
+          <span class="muted small dni">
+            @if (user.dni) {
+              DNI {{ user.dni }}
+            } @else {
+              Sin DNI
+            }
+          </span>
           <div class="row tags">
             <span class="badge badge-primary">{{ roleLabel(user.role) }}</span>
             @if (!user.isActive) {
               <span class="badge">De baja</span>
             }
+            @if (!user.dni && canEditDni(user)) {
+              <span class="badge badge-warning">Falta DNI</span>
+            }
           </div>
         </div>
+        @if (isSelf(user) && canEditDni(user)) {
+          <div class="person-actions">
+            <button type="button" class="btn btn-ghost btn-sm" (click)="openDni(user)" title="Cargar o corregir tu DNI">
+              <app-icon name="edit" [size]="16" /> DNI
+            </button>
+          </div>
+        }
         @if (canManageUser(user)) {
           @if (user.isActive) {
             <div class="person-actions">
+              <button type="button" class="btn btn-ghost btn-sm" (click)="openDni(user)" title="Cargar o corregir el DNI">
+                <app-icon name="edit" [size]="16" /> DNI
+              </button>
               <button type="button" class="btn btn-ghost btn-sm" (click)="openPassword(user)" title="Cambiarle la contraseña">
                 <app-icon name="lock" [size]="16" /> Contraseña
               </button>
@@ -76,6 +96,13 @@
       <div class="field">
         <label for="lastName">Apellido</label>
         <input id="lastName" type="text" formControlName="lastName" />
+      </div>
+      <div class="field">
+        <label for="dni">DNI</label>
+        <input id="dni" type="text" inputmode="numeric" maxlength="8" formControlName="dni" autocomplete="off" placeholder="Solo números" />
+        @if (form.controls.dni.touched && form.controls.dni.invalid) {
+          <span class="field-error">{{ form.controls.dni.hasError('required') ? 'El DNI es obligatorio.' : dniErrorMessage }}</span>
+        }
       </div>
       <div class="field">
         <label for="email">Email</label>
@@ -160,6 +187,41 @@
     <button type="button" class="btn btn-ghost" (click)="passwordFor.set(null)">Cancelar</button>
     <button type="button" class="btn btn-primary" [disabled]="savingPassword()" (click)="savePassword()">
       {{ savingPassword() ? 'Guardando…' : 'Guardar contraseña' }}
+    </button>
+  </div>
+</app-modal>
+
+<!-- C11: cargar o corregir el DNI -->
+<app-modal
+  [open]="!!dniFor()"
+  [title]="dniFor() && isSelf(dniFor()!) ? 'Tu DNI' : 'DNI de ' + (dniFor()?.firstName ?? '')"
+  subtitle="Solo números, sin puntos. No se puede repetir dentro del café."
+  size="narrow"
+  [dismissable]="!savingDni()"
+  (closed)="dniFor.set(null)"
+>
+  <div class="stack">
+    <div class="field">
+      <label for="edit-dni">DNI</label>
+      <input
+        id="edit-dni"
+        type="text"
+        inputmode="numeric"
+        maxlength="8"
+        autocomplete="off"
+        [value]="dniValue()"
+        (input)="dniValue.set($any($event.target).value)"
+        (keydown.enter)="saveDni()"
+      />
+    </div>
+    @if (dniError()) {
+      <div class="alert alert-danger"><app-icon name="alert" [size]="18" /><div class="alert-body">{{ dniError() }}</div></div>
+    }
+  </div>
+  <div modal-footer>
+    <button type="button" class="btn btn-ghost" (click)="dniFor.set(null)">Cancelar</button>
+    <button type="button" class="btn btn-primary" [disabled]="savingDni()" (click)="saveDni()">
+      {{ savingDni() ? 'Guardando…' : 'Guardar DNI' }}
     </button>
   </div>
 </app-modal>

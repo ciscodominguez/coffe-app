@@ -49,4 +49,10 @@ public interface UserRepository extends JpaRepository<User, String> {
    * para no dejar el café sin ningún OWNER activo.
    */
   long countByRoleAndIsActiveTrue(UserRole role);
+
+  /** DNI ya usado en ESTE café (el filtro de tenant aplica igual que arriba). */
+  boolean existsByDni(String dni);
+
+  /** Igual, pero sin contar al propio usuario: para editar sin chocar consigo mismo. */
+  boolean existsByDniAndIdNot(String dni, String id);
 }

@@ -52,6 +52,15 @@ public class User extends TenantScopedEntity {
   @Column(name = "last_name", nullable = false, length = 100)
   private String lastName;
 
+  /**
+   * DNI, solo números (7 u 8). Único dentro del café (V20,
+   * uq_users_business_dni). Puede ser nulo para los usuarios creados antes
+   * de la V20 y para el dueño que registró el negocio: lo completan desde
+   * "Equipo".
+   */
+  @Column(length = 8)
+  private String dni;
+
   @Enumerated(EnumType.STRING)
   @Column(nullable = false, length = 20)
   private UserRole role;

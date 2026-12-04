@@ -12,9 +12,9 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Cambios de rol seguros (la sesión vieja se corta y el café nunca queda sin
- * dueño) y local válido al crear o editar usuarios.
+ * dueño), local válido al crear o editar usuarios y DNI único por café.
  */
-@DisplayName("Usuarios: roles, sesiones y local")
+@DisplayName("Usuarios: roles, sesiones, local y DNI")
 class UserRulesTest extends IntegrationTest {
 
   @Test
@@ -100,7 +100,7 @@ class UserRulesTest extends IntegrationTest {
     Staff mozo = newStaff(cafe, "WAITER");
     String inventado = UUID.randomUUID().toString();
 
-    JsonNode alCrear = post(cafe.token(), "/users", newUserBody(inventado), 404);
+    JsonNode alCrear = post(cafe.token(), "/users", newUserBody(inventado, randomDni()), 404);
     assertThat(alCrear.get("message").asText()).isEqualTo("No existe ese local.");
 
     JsonNode alEditar = patch(cafe.token(), "/users/" + mozo.userId(), Map.of("locationId", inventado), 404);
@@ -114,7 +114,7 @@ class UserRulesTest extends IntegrationTest {
     Tenant otroCafe = newBusiness();
     Staff mozo = newStaff(cafe, "WAITER");
 
-    JsonNode alCrear = post(cafe.token(), "/users", newUserBody(otroCafe.locationId()), 404);
+    JsonNode alCrear = post(cafe.token(), "/users", newUserBody(otroCafe.locationId(), randomDni()), 404);
     assertThat(alCrear.get("message").asText()).isEqualTo("No existe ese local.");
 
     patch(cafe.token(), "/users/" + mozo.userId(), Map.of("locationId", otroCafe.locationId()), 404);
@@ -124,7 +124,64 @@ class UserRulesTest extends IntegrationTest {
     assertThat(me.get("locationId").asText()).isEqualTo(cafe.locationId());
   }
 
-  private static Map<String, Object> newUserBody(String locationId) {
+  @Test
+  @DisplayName("DNI con letras, con puntos o sin DNI da 400")
+  void invalidDniIs400() throws Exception {
+    Tenant cafe = newBusiness();
+    Staff mozo = newStaff(cafe, "WAITER");
+
+    JsonNode conLetras = post(cafe.token(), "/users", newUserBody(cafe.locationId(), "12A45678"), 400);
+    assertThat(conLetras.toString()).contains("El DNI tiene que tener 7 u 8 números, sin puntos.");
+    post(cafe.token(), "/users", newUserBody(cafe.locationId(), "12.345.678"), 400);
+    post(cafe.token(), "/users", newUserBody(cafe.locationId(), "123456"), 400);
+    post(cafe.token(), "/users", newUserBody(cafe.locationId(), null), 400);
+
+    patch(cafe.token(), "/users/" + mozo.userId(), Map.of("dni", "abc"), 400);
+  }
+
+  @Test
+  @DisplayName("DNI repetido en el mismo café da 409, al crear y al editar")
+  void duplicateDniInSameBusinessIs409() throws Exception {
+    Tenant cafe = newBusiness();
+    String dni = randomDni();
+    post(cafe.token(), "/users", newUserBody(cafe.locationId(), dni), 201);
+    Staff otro = newStaff(cafe, "KITCHEN");
+
+    JsonNode alCrear = post(cafe.token(), "/users", newUserBody(cafe.locationId(), dni), 409);
+    assertThat(alCrear.get("message").asText()).isEqualTo("Ya hay un usuario con ese DNI.");
+
+    JsonNode alEditar = patch(cafe.token(), "/users/" + otro.userId(), Map.of("dni", dni), 409);
+    assertThat(alEditar.get("message").asText()).isEqualTo("Ya hay un usuario con ese DNI.");
+  }
+
+  @Test
+  @DisplayName("El mismo DNI en otro café se acepta; y editar con tu propio DNI no choca")
+  void sameDniInOtherBusinessIsAccepted() throws Exception {
+    Tenant cafe = newBusiness();
+    Tenant otroCafe = newBusiness();
+    String dni = randomDni();
+
+    JsonNode creado = post(cafe.token(), "/users", newUserBody(cafe.locationId(), dni), 201);
+    assertThat(creado.get("dni").asText()).isEqualTo(dni);
+    post(otroCafe.token(), "/users", newUserBody(otroCafe.locationId(), dni), 201);
+
+    // Volver a mandar el mismo DNI que ya tiene no es un "repetido".
+    patch(cafe.token(), "/users/" + creado.get("id").asText(), Map.of("dni", dni), 200);
+  }
+
+  @Test
+  @DisplayName("El dueño (que se registró sin DNI) lo carga desde Equipo")
+  void ownerCompletesOwnDni() throws Exception {
+    Tenant cafe = newBusiness();
+    String dni = "1234567";
+
+    JsonNode yo = patch(cafe.token(), "/users/" + cafe.userId(), Map.of("dni", dni), 200);
+    assertThat(yo.get("dni").asText()).isEqualTo(dni);
+    // Cargar el DNI no cambia nada del token: la sesión sigue.
+    get(cafe.token(), "/auth/me", 200);
+  }
+
+  private static Map<String, Object> newUserBody(String locationId, String dni) {
     Map<String, Object> body = new HashMap<>();
     body.put("email", "mozo-" + unique() + "@test.local");
     body.put("password", PASSWORD);
@@ -132,6 +189,7 @@ class UserRulesTest extends IntegrationTest {
     body.put("lastName", "Prueba");
     body.put("role", "WAITER");
     body.put("locationId", locationId);
+    if (dni != null) body.put("dni", dni);
     return body;
   }
 }

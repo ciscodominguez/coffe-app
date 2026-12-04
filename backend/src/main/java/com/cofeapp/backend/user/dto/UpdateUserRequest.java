@@ -2,6 +2,7 @@ package com.cofeapp.backend.user.dto;
 
 import com.cofeapp.backend.domain.enums.UserRole;
 import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
@@ -24,6 +25,10 @@ public class UpdateUserRequest {
 
   @Size(min = 1, max = 100)
   private String lastName;
+
+  /** Si viene, solo números (7 u 8), sin puntos. Único dentro del café. */
+  @Pattern(regexp = "^\\d{7,8}$", message = "El DNI tiene que tener 7 u 8 números, sin puntos.")
+  private String dni;
 
   private UserRole role;
 

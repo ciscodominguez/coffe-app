@@ -34,6 +34,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class UserService {
 
+  private static final String DNI_TAKEN = "Ya hay un usuario con ese DNI.";
+
   private final UserRepository userRepository;
   private final LocationRepository locationRepository;
   private final PasswordEncoder passwordEncoder;
@@ -43,19 +45,23 @@ public class UserService {
   public UserResponse create(CreateUserRequest request) {
     assertCanAssignRole(request.getRole(), null);
     assertLocationExists(request.getLocationId());
+    if (userRepository.existsByDni(request.getDni())) {
+      throw new ConflictException(DNI_TAKEN);
+    }
 
     User user = new User();
     user.setEmail(request.getEmail().trim().toLowerCase());
     user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
     user.setFirstName(request.getFirstName());
     user.setLastName(request.getLastName());
+    user.setDni(request.getDni());
     user.setRole(request.getRole());
     user.setLocationId(request.getLocationId());
 
     try {
       return UserResponse.from(userRepository.saveAndFlush(user));
     } catch (DataIntegrityViolationException ex) {
-      throw new ConflictException("Ya existe un usuario registrado con ese email.");
+      throw duplicateConflict(ex);
     }
   }
 
@@ -103,6 +109,9 @@ public class UserService {
     }
 
     assertLocationExists(request.getLocationId());
+    if (request.getDni() != null && userRepository.existsByDniAndIdNot(request.getDni(), existing.getId())) {
+      throw new ConflictException(DNI_TAKEN);
+    }
 
     // La propia contraseña se cambia con POST /auth/change-password (pide la
     // actual) y uno no se da de baja a sí mismo: nada de eso va por acá.
@@ -113,6 +122,7 @@ public class UserService {
     if (request.getEmail() != null) existing.setEmail(request.getEmail().trim().toLowerCase());
     if (request.getFirstName() != null) existing.setFirstName(request.getFirstName());
     if (request.getLastName() != null) existing.setLastName(request.getLastName());
+    if (request.getDni() != null) existing.setDni(request.getDni());
     if (request.getRole() != null) existing.setRole(request.getRole());
     if (request.getLocationId() != null) existing.setLocationId(request.getLocationId());
     // El rol y el local viajan dentro del token: si cambian, los tokens que
@@ -132,7 +142,7 @@ public class UserService {
     try {
       return UserResponse.from(userRepository.saveAndFlush(existing));
     } catch (DataIntegrityViolationException ex) {
-      throw new ConflictException("Ya existe un usuario registrado con ese email.");
+      throw duplicateConflict(ex);
     }
   }
 
@@ -166,6 +176,19 @@ public class UserService {
     return userRepository
         .findByIdScoped(id)
         .orElseThrow(() -> new NotFoundException("No se encontró el usuario " + id + "."));
+  }
+
+  /**
+   * El chequeo previo (existsByDni) cubre el caso normal; esto cubre la
+   * carrera de dos altas simultáneas con el mismo DNI, donde lo que salta es
+   * el UNIQUE de la V20. Cualquier otro choque sigue siendo el del email.
+   */
+  private static ConflictException duplicateConflict(DataIntegrityViolationException ex) {
+    String detail = String.valueOf(ex.getMostSpecificCause().getMessage());
+    if (detail.contains("uq_users_business_dni")) {
+      return new ConflictException(DNI_TAKEN);
+    }
+    return new ConflictException("Ya existe un usuario registrado con ese email.");
   }
 
   /**
