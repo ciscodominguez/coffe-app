@@ -8,6 +8,7 @@ import {
   groupRuleLabel,
 } from '../../../core/models/option.model';
 import { ProductResponse } from '../../../core/models/product.model';
+import { unitPriceWithOptions } from '../../../features/waiter/cart-math';
 import { IconComponent } from '../icon/icon.component';
 import { ModalComponent } from '../modal/modal.component';
 
@@ -217,15 +218,8 @@ export class OptionPickerComponent {
   private readonly selected = signal<ReadonlySet<string>>(new Set());
   readonly showMissing = signal(false);
 
-  readonly unitPrice = computed(() => {
-    const base = this.product()?.price ?? 0;
-    const chosen = this.selected();
-    let extra = 0;
-    for (const group of this.groups()) {
-      for (const option of group.options) if (chosen.has(option.id)) extra += option.priceDelta;
-    }
-    return base + extra;
-  });
+  /** Precio del producto + extras elegidos — la cuenta vive en cart-math.ts (con sus tests). */
+  readonly unitPrice = computed(() => unitPriceWithOptions(this.product()?.price ?? 0, this.groups(), this.selected()));
 
   constructor() {
     // Cada vez que se abre para un producto: arranca con lo "de entrada".
