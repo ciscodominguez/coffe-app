@@ -37,6 +37,7 @@ import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -112,7 +113,9 @@ public class StockService {
   @Transactional
   public IngredientResponse createIngredient(CreateIngredientRequest request) {
     Ingredient ingredient = new Ingredient();
-    ingredient.setName(request.getName().strip());
+    String name = request.getName().strip();
+    assertIngredientNameAvailable(name, null);
+    ingredient.setName(name);
     ingredient.setUnit(request.getUnit());
     ingredient.setMinStock(request.getMinStock());
     return IngredientResponse.from(ingredientRepository.save(ingredient));
@@ -121,7 +124,11 @@ public class StockService {
   @Transactional
   public IngredientResponse updateIngredient(String id, UpdateIngredientRequest request) {
     Ingredient ingredient = findIngredientOrThrow(id);
-    if (request.getName() != null) ingredient.setName(request.getName().strip());
+    if (request.getName() != null) {
+      String name = request.getName().strip();
+      assertIngredientNameAvailable(name, id);
+      ingredient.setName(name);
+    }
     if (request.getUnit() != null) ingredient.setUnit(request.getUnit());
     if (request.getMinStock() != null) ingredient.setMinStock(request.getMinStock());
     if (request.getIsActive() != null) {
@@ -513,5 +520,16 @@ public class StockService {
     return productRepository
         .findByIdScoped(id)
         .orElseThrow(() -> new NotFoundException("No se encontró el producto " + id + "."));
+  }
+
+  private void assertIngredientNameAvailable(String name, String ownId) {
+    ingredientRepository.findAllByName(name).stream()
+        .filter(other -> !Objects.equals(other.getId(), ownId))
+        .findFirst()
+        .ifPresent(other -> {
+          String action = Boolean.TRUE.equals(other.getIsActive()) ? "."
+              : " y está de baja. Reactivalo en lugar de crear otro.";
+          throw new ConflictException("Ya existe un insumo llamado «" + name + "»" + action);
+        });
   }
 }
