@@ -76,6 +76,12 @@
       <artifactId>spring-boot-starter-validation</artifactId>
     </dependency>
 
+    <!-- C29: AOP para la bitácora de auditoría (@Audited + AuditAspect). -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-aop</artifactId>
+    </dependency>
+
     <!-- Spring Security (autenticación JWT + RBAC, equivalente a JwtAuthGuard/RolesGuard) -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
