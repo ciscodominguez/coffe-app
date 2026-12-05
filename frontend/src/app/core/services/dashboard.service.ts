@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { DashboardSummaryResponse } from '../models/dashboard.model';
+import { DashboardSummaryResponse, SeriesGroupBy, SeriesPoint } from '../models/dashboard.model';
 import { ApiService } from './api.service';
 
 /** Bloque E — ver el Javadoc de `DashboardController.java`/`DashboardService.java` del backend. */
@@ -13,6 +13,16 @@ export class DashboardService {
       locationId,
       from: from.toISOString(),
       to: to.toISOString(),
+    });
+  }
+
+  /** Ventas y pedidos por día (`DAY`) o por hora del día (`HOUR`), mismo criterio de "venta cerrada" que `summary`. */
+  series(locationId: string, from: Date, to: Date, groupBy: SeriesGroupBy): Promise<SeriesPoint[]> {
+    return this.api.get<SeriesPoint[]>('/dashboard/series', {
+      locationId,
+      from: from.toISOString(),
+      to: to.toISOString(),
+      groupBy,
     });
   }
 }

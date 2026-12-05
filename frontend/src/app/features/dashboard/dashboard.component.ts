@@ -5,7 +5,13 @@ import { RouterLink } from '@angular/router';
 import { BusinessResponse, LocationResponse } from '../../core/models/business.model';
 import { UserRole } from '../../core/models/auth.model';
 import { PAYMENT_METHOD_LABELS, PaymentMethod } from '../../core/models/order.model';
-import { DASHBOARD_PERIOD_LABELS, DashboardPeriod, DashboardSummaryResponse } from '../../core/models/dashboard.model';
+import {
+  DASHBOARD_PERIOD_LABELS,
+  DashboardPeriod,
+  DashboardSummaryResponse,
+  SeriesDays,
+  SeriesPoint,
+} from '../../core/models/dashboard.model';
 import { AuthService } from '../../core/services/auth.service';
 import { BusinessService, LocationService } from '../../core/services/business.service';
 import { CashSessionService } from '../../core/services/cash-session.service';
@@ -14,12 +20,21 @@ import { DashboardService } from '../../core/services/dashboard.service';
 import { extractErrorMessage } from '../../core/services/error.util';
 import { TableService } from '../../core/services/table.service';
 import { UserService } from '../../core/services/user.service';
+import { BarChartComponent } from '../../shared/components/charts/bar-chart/bar-chart.component';
+import { ChartPoint } from '../../shared/components/charts/chart-point';
+import { LineChartComponent } from '../../shared/components/charts/line-chart/line-chart.component';
+import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { IconComponent, IconName } from '../../shared/components/icon/icon.component';
 
 /** Mismo grupo de roles que MANAGEMENT_ROLES en shell.component.ts. */
 const MANAGEMENT_ROLES: readonly UserRole[] = ['OWNER', 'ADMIN', 'SUPERVISOR'];
 
 const PERIODS: readonly DashboardPeriod[] = ['today', 'week', 'month'];
+const SERIES_DAYS: readonly SeriesDays[] = [7, 30];
+const WEEKDAYS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+
+const formatMoney = (value: number): string => '$ ' + Math.round(value).toLocaleString('es-AR');
+const formatOrders = (count: number): string => `${count} ${count === 1 ? 'pedido' : 'pedidos'}`;
 
 const SETUP_DISMISSED_KEY = 'cofe_app_setup_dismissed_';
 
@@ -76,7 +91,7 @@ const MANAGEMENT_ACTIONS: QuickAction[] = [
  */
 @Component({
     selector: 'app-dashboard',
-    imports: [CommonModule, FormsModule, RouterLink, IconComponent],
+    imports: [CommonModule, FormsModule, RouterLink, IconComponent, BarChartComponent, LineChartComponent, EmptyStateComponent],
     templateUrl: './dashboard.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './dashboard.component.css'
@@ -139,6 +154,65 @@ export class DashboardComponent implements OnInit {
   readonly loadingSummary = signal(false);
   readonly summaryError = signal<string | null>(null);
 
+  // ---- Gráficos ----
+  readonly seriesDaysOptions = SERIES_DAYS;
+  readonly seriesDays = signal<SeriesDays>(7);
+  readonly dailySeries = signal<SeriesPoint[]>([]);
+  readonly hourlySeries = signal<SeriesPoint[]>([]);
+  readonly loadingSeries = signal(false);
+  readonly seriesError = signal<string | null>(null);
+
+  readonly hasSeriesSales = computed(() => this.dailySeries().some((point) => point.orderCount > 0));
+
+  readonly dailyPoints = computed<ChartPoint[]>(() =>
+    this.dailySeries().map((point) => {
+      const [year, month, day] = point.label.split('-').map(Number);
+      const date = new Date(year, month - 1, day);
+      const short = `${day}/${month}`;
+      return {
+        label: short,
+        value: point.salesTotal,
+        tooltip: `${WEEKDAYS[date.getDay()]} ${short} · ${formatMoney(point.salesTotal)} · ${formatOrders(point.orderCount)}`,
+      };
+    }),
+  );
+
+  readonly hourlyPoints = computed<ChartPoint[]>(() =>
+    this.hourlySeries().map((point) => ({
+      label: point.label,
+      value: point.orderCount,
+      tooltip: `${point.label}:00 h · ${formatOrders(point.orderCount)} · ${formatMoney(point.salesTotal)}`,
+    })),
+  );
+
+  readonly methodPoints = computed<ChartPoint[]>(() =>
+    this.salesByMethodEntries().map(([method, amount]) => ({
+      label: this.paymentMethodLabels[method],
+      value: amount,
+      tooltip: `${this.paymentMethodLabels[method]} · ${formatMoney(amount)} · ${this.share(amount)}%`,
+    })),
+  );
+
+  readonly dailyAriaLabel = computed(() => {
+    const points = this.dailySeries();
+    const total = points.reduce((sum, point) => sum + point.salesTotal, 0);
+    return `Ventas por día de los últimos ${this.seriesDays()} días: ${formatMoney(total)} en total.`;
+  });
+
+  readonly peakHourAriaLabel = computed(() => {
+    const peak = [...this.hourlySeries()].sort((a, b) => b.orderCount - a.orderCount)[0];
+    return peak && peak.orderCount > 0
+      ? `Pedidos por hora del día. La hora pico es las ${peak.label}:00 con ${formatOrders(peak.orderCount)}.`
+      : 'Pedidos por hora del día. Sin pedidos en el período.';
+  });
+
+  readonly methodsAriaLabel = computed(() => {
+    const entries = this.methodPoints();
+    return entries.length === 0
+      ? 'Ventas por método de pago. Sin cobros en el período.'
+      : 'Ventas por método de pago: ' + entries.map((point) => point.tooltip).join('; ') + '.';
+  });
+
   readonly salesByMethodEntries = computed(() => {
     const summary = this.summary();
     if (!summary) return [] as [PaymentMethod, number][];
@@ -165,7 +239,11 @@ export class DashboardComponent implements OnInit {
       this.setupDismissed.set(this.readDismissed(business.id));
       const locationId = this.user()?.locationId ?? locations[0]?.id ?? null;
       this.selectedLocationId.set(locationId);
-      await Promise.all([this.reloadSummary(), locationId ? this.loadSetup(locationId) : Promise.resolve()]);
+      await Promise.all([
+        this.reloadSummary(),
+        this.reloadSeries(),
+        locationId ? this.loadSetup(locationId) : Promise.resolve(),
+      ]);
     } catch (error) {
       this.errorMessage.set(extractErrorMessage(error, 'No se pudo cargar el negocio.'));
     } finally {
@@ -175,7 +253,7 @@ export class DashboardComponent implements OnInit {
 
   async onLocationChange(locationId: string): Promise<void> {
     this.selectedLocationId.set(locationId);
-    await this.reloadSummary();
+    await Promise.all([this.reloadSummary(), this.reloadSeries()]);
   }
 
   async onPeriodChange(period: DashboardPeriod): Promise<void> {
@@ -195,6 +273,35 @@ export class DashboardComponent implements OnInit {
       this.summaryError.set(extractErrorMessage(error, 'No se pudieron cargar los indicadores.'));
     } finally {
       this.loadingSummary.set(false);
+    }
+  }
+
+  async onSeriesDaysChange(days: SeriesDays): Promise<void> {
+    this.seriesDays.set(days);
+    await this.reloadSeries();
+  }
+
+  /** Ventas por día y pedidos por hora de los últimos 7 o 30 días (hoy incluido), en hora local del navegador. */
+  async reloadSeries(): Promise<void> {
+    const locationId = this.selectedLocationId();
+    if (!locationId) return;
+    this.loadingSeries.set(true);
+    this.seriesError.set(null);
+    try {
+      const to = new Date();
+      const from = new Date(to);
+      from.setHours(0, 0, 0, 0);
+      from.setDate(from.getDate() - (this.seriesDays() - 1));
+      const [daily, hourly] = await Promise.all([
+        this.dashboardService.series(locationId, from, to, 'DAY'),
+        this.dashboardService.series(locationId, from, to, 'HOUR'),
+      ]);
+      this.dailySeries.set(daily);
+      this.hourlySeries.set(hourly);
+    } catch (error) {
+      this.seriesError.set(extractErrorMessage(error, 'No se pudieron cargar los gráficos.'));
+    } finally {
+      this.loadingSeries.set(false);
     }
   }
 
