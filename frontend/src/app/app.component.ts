@@ -11,7 +11,7 @@ import { ToastHostComponent } from './shared/components/toast-host/toast-host.co
     styleUrl: './app.component.css'
 })
 export class AppComponent {
-  title = 'COFE_APP';
+  title = 'COFFE_APP';
 
   // Se inyecta acá para que el tema se aplique (y siga al sistema) desde el arranque, también en el login.
   private readonly theme = inject(ThemeService);

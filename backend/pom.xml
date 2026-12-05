@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  COFE_APP — backend
+  COFFE_APP — backend
 
   Migración del backend NestJS + Prisma + PostgreSQL original a
   Java 21 + Spring Boot 3 + Spring Data JPA + MySQL + JWT (Spring Security).
@@ -29,7 +29,7 @@
   <artifactId>backend</artifactId>
   <version>0.1.0</version>
   <name>cofe-app-backend</name>
-  <description>COFE_APP backend — Spring Boot + JPA + MySQL, multi-tenant</description>
+  <description>COFFE_APP backend — Spring Boot + JPA + MySQL, multi-tenant</description>
   <packaging>jar</packaging>
 
   <properties>

@@ -233,7 +233,9 @@ public class OrderService {
     List<OrderItem> items = itemBuilds.stream().map(ItemBuild::item).toList();
     BigDecimal subtotal = items.stream().map(OrderItem::getSubtotal).reduce(BigDecimal.ZERO, BigDecimal::add);
     order.setSubtotal(subtotal);
-    order.setDiscountTotal(BigDecimal.ZERO); // Discounts diferido a la Etapa 3.
+    // Un pedido nuevo nace sin descuentos: se aplican después con
+    // applyDiscount, que recalcula los totales (ver recalculateTotals).
+    order.setDiscountTotal(BigDecimal.ZERO);
     order.setTotal(subtotal);
 
     try {
@@ -975,7 +977,9 @@ public class OrderService {
     item.setProductName(product.getName());
     item.setUnitPrice(unitPrice);
     item.setQuantity(request.getQuantity());
-    item.setDiscountAmount(BigDecimal.ZERO); // Discounts diferido a la Etapa 3.
+    // Sin descuento al crearse: si después se le aplica uno al ítem,
+    // recalculateTotals completa discountId y discountAmount.
+    item.setDiscountAmount(BigDecimal.ZERO);
     item.setSubtotal(unitPrice.multiply(BigDecimal.valueOf(request.getQuantity())));
     item.setNotes(request.getNotes());
     return new ItemBuild(item, product, options);

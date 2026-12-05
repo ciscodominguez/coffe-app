@@ -21,10 +21,10 @@ import org.hibernate.annotations.Filter;
  * si el producto cambia de precio o de nombre más adelante. Es la regla de
  * "precios de OrderItems inmutables al momento de la venta" del proyecto.
  *
- * <p>{@code discountId}/{@code discountAmount} existen en el esquema desde
- * la Etapa 1 pero quedan sin uso real por ahora — Discounts está diferido a
- * la Etapa 3, así que acá siempre quedan en nulo/0 (ver
- * {@code OrderService#buildItem}).
+ * <p>{@code discountId}/{@code discountAmount} arrancan en nulo/0 al crear
+ * el ítem (ver {@code OrderService#buildItem}) y los completa
+ * {@code OrderService#recalculateTotals} cuando se le aplica o se le quita
+ * un descuento al ítem (ver {@code OrderDiscount}).
  *
  * <p>Sin endpoint de edición a propósito: un ítem ya creado no se
  * modifica — de ahí que la tabla {@code order_items} necesitara una
