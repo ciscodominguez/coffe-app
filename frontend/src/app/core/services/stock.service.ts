@@ -5,6 +5,7 @@ import {
   CreateIngredientInput,
   IngredientResponse,
   IngredientStockLevelResponse,
+  IngredientUsageResponse,
   ProductRecipeItemResponse,
   ProductStockLevelResponse,
   StockAdjustmentResponse,
@@ -30,6 +31,10 @@ export class StockService {
 
   updateIngredient(id: string, input: UpdateIngredientInput): Promise<IngredientResponse> {
     return this.api.patch<IngredientResponse>(`/stock/ingredients/${id}`, input);
+  }
+
+  ingredientUsage(id: string): Promise<IngredientUsageResponse> {
+    return this.api.get<IngredientUsageResponse>(`/stock/ingredients/${id}/usage`);
   }
 
   ingredientLevels(locationId: string): Promise<IngredientStockLevelResponse[]> {

@@ -50,15 +50,15 @@ export class CategoryListComponent implements OnInit {
   );
 
   readonly createForm = this.fb.nonNullable.group({
-    name: ['', [Validators.required, Validators.minLength(1), Validators.maxLength(150)]],
+    name: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(150)]],
     description: [''],
-    displayOrder: [0, [Validators.required]],
+    displayOrder: [0, [Validators.required, Validators.min(0)]],
   });
 
   readonly editForm = this.fb.nonNullable.group({
-    name: ['', [Validators.required, Validators.minLength(1), Validators.maxLength(150)]],
+    name: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(150)]],
     description: [''],
-    displayOrder: [0, [Validators.required]],
+    displayOrder: [0, [Validators.required, Validators.min(0)]],
   });
 
   async ngOnInit(): Promise<void> {

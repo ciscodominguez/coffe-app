@@ -70,7 +70,9 @@ Requisitos: JDK 21, Maven (o IntelliJ) y MySQL 8.
 ```bash
 cd backend
 cp .env.example .env
-# Editá .env: como mínimo poné un JWT_SECRET real (openssl rand -base64 48)
+# Editá .env: JWT_SECRET es OBLIGATORIO (mínimo 32 caracteres).
+# Generalo con: openssl rand -base64 48
+# Sin él, o con uno más corto, el backend no arranca y avisa por qué.
 
 # Crear la base y el usuario (una sola vez):
 #   CREATE DATABASE cofe_app CHARACTER SET utf8mb4;
@@ -113,7 +115,7 @@ actualizá `apiBaseUrl` y `wsBaseUrl` ahí antes).
 | Variable | Para qué |
 |---|---|
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD` | La base MySQL |
-| `JWT_SECRET`, `JWT_EXPIRES_IN` | Firma y duración de las sesiones |
+| `JWT_SECRET` (**obligatorio**, mínimo 32 caracteres), `JWT_EXPIRES_IN` | Firma y duración de las sesiones |
 | `PORT`, `CORS_ORIGIN` | Puerto del backend y dirección del frontend |
 | `UPLOADS_DIR`, `PUBLIC_BASE_URL` | Dónde se guardan las fotos y con qué dirección se sirven |
 | `FRONTEND_URL` | Para los links de los mails y la vuelta de Mercado Pago |

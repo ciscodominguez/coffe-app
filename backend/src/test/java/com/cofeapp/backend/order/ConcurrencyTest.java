@@ -125,6 +125,30 @@ class ConcurrencyTest extends IntegrationTest {
   }
 
   @Test
+  @DisplayName("Dos cierres de caja a la vez: uno cierra (200) y el otro recibe 409")
+  void doubleClose() throws Exception {
+    Tenant cafe = newBusiness();
+    for (int round = 0; round < 3; round++) {
+      String caja = openCash(cafe.token(), cafe.locationId(), "1000");
+      List<Res> rs = all(2, i -> send("POST", "/cash-sessions/" + caja + "/close", cafe.token(), Map.of("countedCashAmount", 1000)));
+      assertThat(rs).extracting(Res::status).containsExactlyInAnyOrder(200, 409);
+    }
+  }
+
+  @Test
+  @DisplayName("Un cobro después del cierre de caja es rechazado: no hay caja abierta")
+  void paymentAfterClose() throws Exception {
+    Tenant cafe = newBusiness();
+    String cafeConLeche = newProduct(cafe, "Café con leche", "2500");
+    String caja = openCash(cafe.token(), cafe.locationId(), "0");
+    String order = id(createOrder(cafe.token(), cafe.locationId(), null, item(cafeConLeche, 1)));
+    assertThat(send("POST", "/cash-sessions/" + caja + "/close", cafe.token(), Map.of("countedCashAmount", 0)).status()).isEqualTo(200);
+    Res late = send("POST", "/orders/" + order + "/payments", cafe.token(), Map.of("paymentMethod", "CASH", "amount", 2500));
+    assertThat(late.status()).isEqualTo(409);
+    assertThat(late.body().get("message").asText()).contains("caja");
+  }
+
+  @Test
   @DisplayName("Un pedido cobrado no se puede cancelar (la plata quedaría en la caja de un pedido anulado); uno cobrado por la app sí")
   void cancelCharged() throws Exception {
     Tenant cafe = newBusiness();

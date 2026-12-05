@@ -29,7 +29,7 @@ public class CategoryService {
   @Transactional
   public CategoryResponse create(CreateCategoryRequest request) {
     Category category = new Category();
-    category.setName(request.getName());
+    category.setName(request.getName().strip());
     category.setDescription(request.getDescription());
     category.setDisplayOrder(request.getDisplayOrder() != null ? request.getDisplayOrder() : 0);
     return CategoryResponse.from(categoryRepository.save(category));
@@ -39,7 +39,7 @@ public class CategoryService {
   public CategoryResponse update(String id, UpdateCategoryRequest request) {
     Category category = findOneOrThrow(id);
 
-    if (request.getName() != null) category.setName(request.getName());
+    if (request.getName() != null) category.setName(request.getName().strip());
     if (request.getDescription() != null) category.setDescription(request.getDescription());
     if (request.getDisplayOrder() != null) category.setDisplayOrder(request.getDisplayOrder());
     if (request.getIsActive() != null) category.setIsActive(request.getIsActive());

@@ -38,8 +38,8 @@ public class BusinessService {
   public BusinessResponse updateMe(UpdateBusinessRequest request) {
     Business business = findOwnBusinessOrThrow();
 
-    if (request.getLegalName() != null) business.setLegalName(request.getLegalName());
-    if (request.getTradeName() != null) business.setTradeName(request.getTradeName());
+    if (request.getLegalName() != null) business.setLegalName(request.getLegalName().strip());
+    if (request.getTradeName() != null) business.setTradeName(request.getTradeName().strip());
     if (request.getFiscalCondition() != null) business.setFiscalCondition(request.getFiscalCondition());
 
     return BusinessResponse.from(businessRepository.save(business));

@@ -1,5 +1,6 @@
 package com.cofeapp.backend.table.dto;
 
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -28,6 +29,7 @@ public class CreateTableRequest {
   @Size(max = 50)
   private String label;
 
-  @Min(1)
+  @Min(value = 1, message = "La capacidad mínima es de 1 persona.")
+  @Max(value = 50, message = "La capacidad máxima es de 50 personas.")
   private Integer capacity;
 }

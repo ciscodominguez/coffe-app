@@ -1,5 +1,6 @@
 package com.cofeapp.backend.product.dto;
 
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -30,6 +31,7 @@ public class CreateProductRequest {
 
   @NotNull
   @DecimalMin(value = "0.0", inclusive = true, message = "price no puede ser negativo.")
+  @Digits(integer = 8, fraction = 2, message = "El importe admite hasta 8 cifras enteras y 2 decimales.")
   private BigDecimal price;
 
   @Size(max = 500)

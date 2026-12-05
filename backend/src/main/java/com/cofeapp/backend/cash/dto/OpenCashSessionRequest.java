@@ -1,5 +1,6 @@
 package com.cofeapp.backend.cash.dto;
 
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -18,6 +19,7 @@ public class OpenCashSessionRequest {
   /** Fondo inicial de caja (el efectivo con el que arranca el turno). */
   @NotNull
   @DecimalMin(value = "0.0", inclusive = true, message = "openingAmount no puede ser negativo.")
+  @Digits(integer = 8, fraction = 2, message = "El importe admite hasta 8 cifras enteras y 2 decimales.")
   private BigDecimal openingAmount;
 
   @Size(max = 1000)

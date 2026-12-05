@@ -39,7 +39,7 @@ public class LocationService {
   public LocationResponse update(String id, UpdateLocationRequest request) {
     Location location = findOneOrThrow(id);
 
-    if (request.getName() != null) location.setName(request.getName());
+    if (request.getName() != null) location.setName(request.getName().strip());
     if (request.getAddress() != null) location.setAddress(request.getAddress());
     if (request.getPhone() != null) location.setPhone(request.getPhone());
     if (request.getReceiptPaperWidthMm() != null) {

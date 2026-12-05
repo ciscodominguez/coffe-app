@@ -174,6 +174,7 @@ export class WaiterOrderComponent implements OnInit, OnDestroy {
   readonly tableView = signal<'plan' | 'list'>(readTableView());
   readonly lateMinutes = LATE_TABLE_MINUTES;
 
+  readonly maxLineQuantity = 999;
   readonly categories = signal<CategoryResponse[]>([]);
   readonly products = signal<ProductResponse[]>([]);
   readonly optionGroups = signal<OptionGroupResponse[]>([]);
@@ -276,7 +277,12 @@ export class WaiterOrderComponent implements OnInit, OnDestroy {
     return map;
   });
 
-  readonly activeProducts = computed(() => this.products().filter((product) => product.isActive));
+  readonly activeProducts = computed(() => {
+    const activeCategoryIds = new Set(this.categories().map((category) => category.id));
+    return this.products().filter(
+      (product) => product.isActive && (product.categoryId == null || activeCategoryIds.has(product.categoryId)),
+    );
+  });
 
   /** V11 — grupos de opciones de cada producto (solo los que tienen algo disponible para elegir). */
   private readonly groupsByProduct = computed(() => {
@@ -595,12 +601,12 @@ export class WaiterOrderComponent implements OnInit, OnDestroy {
         },
       ]);
     } else {
-      this.cart.set(current.map((line, i) => (i === index ? { ...line, quantity: line.quantity + 1 } : line)));
+      this.incrementLine(current[index].key);
     }
   }
 
   incrementLine(key: string): void {
-    this.cart.set(this.cart().map((line) => (line.key === key ? { ...line, quantity: line.quantity + 1 } : line)));
+    this.cart.set(this.cart().map((line) => (line.key === key && line.quantity < this.maxLineQuantity ? { ...line, quantity: line.quantity + 1 } : line)));
   }
 
   decrementLine(key: string, event?: Event): void {
