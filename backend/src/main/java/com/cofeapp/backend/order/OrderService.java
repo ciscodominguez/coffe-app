@@ -1,6 +1,7 @@
 package com.cofeapp.backend.order;
 
 import com.cofeapp.backend.cash.CashSessionRepository;
+import com.cofeapp.backend.category.CategoryRepository;
 import com.cofeapp.backend.common.context.TenantContext;
 import com.cofeapp.backend.common.exception.ConflictException;
 import com.cofeapp.backend.common.exception.NotFoundException;
@@ -114,6 +115,7 @@ public class OrderService {
   private final OrderItemRepository orderItemRepository;
   private final OrderPaymentRepository orderPaymentRepository;
   private final ProductRepository productRepository;
+  private final CategoryRepository categoryRepository;
   private final LocationRepository locationRepository;
   private final TableRepository tableRepository;
   private final CashSessionRepository cashSessionRepository;
@@ -949,6 +951,14 @@ public class OrderService {
             .orElseThrow(() -> new NotFoundException("No se encontró el producto " + request.getProductId() + "."));
     if (!Boolean.TRUE.equals(product.getIsActive())) {
       throw new ConflictException("El producto " + product.getName() + " está dado de baja.");
+    }
+
+    if (product.getCategoryId() != null
+        && categoryRepository.findByIdScoped(product.getCategoryId())
+            .filter(category -> Boolean.TRUE.equals(category.getIsActive()))
+            .isEmpty()) {
+      throw new BadRequestException(
+          product.getName() + " no está disponible: su categoría está dada de baja.");
     }
 
     // V11 — valida las opciones elegidas y arma su copia (ver OptionSelector).
