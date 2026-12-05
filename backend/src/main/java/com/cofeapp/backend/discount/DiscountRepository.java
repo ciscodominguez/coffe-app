@@ -15,6 +15,5 @@ public interface DiscountRepository extends JpaRepository<Discount, String> {
 
   List<Discount> findAllByOrderByNameAsc();
 
-  @Query("select d from Discount d where lower(d.name) = lower(:name)")
-  List<Discount> findAllByNameIgnoreCaseScoped(@Param("name") String name);
+  List<Discount> findAllByName(String name);
 }

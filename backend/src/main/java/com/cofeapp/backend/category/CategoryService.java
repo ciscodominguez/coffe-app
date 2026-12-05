@@ -3,9 +3,11 @@ package com.cofeapp.backend.category;
 import com.cofeapp.backend.category.dto.CategoryResponse;
 import com.cofeapp.backend.category.dto.CreateCategoryRequest;
 import com.cofeapp.backend.category.dto.UpdateCategoryRequest;
+import com.cofeapp.backend.common.exception.ConflictException;
 import com.cofeapp.backend.common.exception.NotFoundException;
 import com.cofeapp.backend.domain.Category;
 import java.util.List;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,7 +31,9 @@ public class CategoryService {
   @Transactional
   public CategoryResponse create(CreateCategoryRequest request) {
     Category category = new Category();
-    category.setName(request.getName().strip());
+    String name = request.getName().strip();
+    assertNameAvailable(name, null);
+    category.setName(name);
     category.setDescription(request.getDescription());
     category.setDisplayOrder(request.getDisplayOrder() != null ? request.getDisplayOrder() : 0);
     return CategoryResponse.from(categoryRepository.save(category));
@@ -39,7 +43,11 @@ public class CategoryService {
   public CategoryResponse update(String id, UpdateCategoryRequest request) {
     Category category = findOneOrThrow(id);
 
-    if (request.getName() != null) category.setName(request.getName().strip());
+    if (request.getName() != null) {
+      String name = request.getName().strip();
+      assertNameAvailable(name, id);
+      category.setName(name);
+    }
     if (request.getDescription() != null) category.setDescription(request.getDescription());
     if (request.getDisplayOrder() != null) category.setDisplayOrder(request.getDisplayOrder());
     if (request.getIsActive() != null) category.setIsActive(request.getIsActive());
@@ -66,5 +74,16 @@ public class CategoryService {
     return categoryRepository
         .findByIdScoped(id)
         .orElseThrow(() -> new NotFoundException("No se encontró la categoría " + id + "."));
+  }
+
+  private void assertNameAvailable(String name, String ownId) {
+    categoryRepository.findAllByName(name).stream()
+        .filter(other -> !Objects.equals(other.getId(), ownId))
+        .findFirst()
+        .ifPresent(other -> {
+          String action = Boolean.TRUE.equals(other.getIsActive()) ? "."
+              : " y está de baja. Reactivala en lugar de crear otra.";
+          throw new ConflictException("Ya existe una categoría llamada «" + name + "»" + action);
+        });
   }
 }
