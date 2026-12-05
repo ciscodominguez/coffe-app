@@ -42,7 +42,7 @@ public class ProductService {
 
     Product product = new Product();
     product.setCategoryId(request.getCategoryId());
-    product.setName(request.getName());
+    product.setName(request.getName().strip());
     product.setDescription(request.getDescription());
     product.setIngredients(request.getIngredients());
     product.setSku(request.getSku());
@@ -60,7 +60,7 @@ public class ProductService {
       assertCategoryExists(request.getCategoryId());
       product.setCategoryId(request.getCategoryId());
     }
-    if (request.getName() != null) product.setName(request.getName());
+    if (request.getName() != null) product.setName(request.getName().strip());
     if (request.getDescription() != null) product.setDescription(request.getDescription());
     if (request.getIngredients() != null) product.setIngredients(request.getIngredients());
     if (request.getSku() != null) product.setSku(request.getSku());

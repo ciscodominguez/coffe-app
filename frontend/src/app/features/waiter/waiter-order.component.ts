@@ -174,6 +174,7 @@ export class WaiterOrderComponent implements OnInit, OnDestroy {
   readonly tableView = signal<'plan' | 'list'>(readTableView());
   readonly lateMinutes = LATE_TABLE_MINUTES;
 
+  readonly maxLineQuantity = 999;
   readonly categories = signal<CategoryResponse[]>([]);
   readonly products = signal<ProductResponse[]>([]);
   readonly optionGroups = signal<OptionGroupResponse[]>([]);
@@ -595,12 +596,12 @@ export class WaiterOrderComponent implements OnInit, OnDestroy {
         },
       ]);
     } else {
-      this.cart.set(current.map((line, i) => (i === index ? { ...line, quantity: line.quantity + 1 } : line)));
+      this.incrementLine(current[index].key);
     }
   }
 
   incrementLine(key: string): void {
-    this.cart.set(this.cart().map((line) => (line.key === key ? { ...line, quantity: line.quantity + 1 } : line)));
+    this.cart.set(this.cart().map((line) => (line.key === key && line.quantity < this.maxLineQuantity ? { ...line, quantity: line.quantity + 1 } : line)));
   }
 
   decrementLine(key: string, event?: Event): void {

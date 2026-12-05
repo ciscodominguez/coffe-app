@@ -1,5 +1,6 @@
 package com.cofeapp.backend.location.dto;
 
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
@@ -15,6 +16,7 @@ import lombok.Setter;
 public class UpdateLocationRequest {
 
   @Size(min = 1, max = 150)
+  @Pattern(regexp = "(?sU).*\\S.*", message = "El nombre no puede estar vacío.")
   private String name;
 
   @Size(max = 255)

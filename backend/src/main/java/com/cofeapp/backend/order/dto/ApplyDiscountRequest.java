@@ -1,6 +1,7 @@
 package com.cofeapp.backend.order.dto;
 
 import com.cofeapp.backend.domain.enums.DiscountType;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
@@ -29,6 +30,7 @@ public class ApplyDiscountRequest {
   private DiscountType type;
 
   @DecimalMin(value = "0", inclusive = false)
+  @Digits(integer = 8, fraction = 2, message = "El importe admite hasta 8 cifras enteras y 2 decimales.")
   private BigDecimal value;
 
   @Size(max = 255)

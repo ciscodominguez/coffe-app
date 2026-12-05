@@ -1,5 +1,6 @@
 package com.cofeapp.backend.category.dto;
 
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
@@ -17,5 +18,6 @@ public class CreateCategoryRequest {
   private String description;
 
   /** Nulo = se guarda como 0 (ver {@code Category#defaults}). */
+  @Min(value = 0, message = "El orden no puede ser negativo.")
   private Integer displayOrder;
 }

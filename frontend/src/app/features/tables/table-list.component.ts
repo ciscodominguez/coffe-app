@@ -126,7 +126,11 @@ export class TableListComponent implements OnInit {
     if (!locationId || this.saving()) return;
     this.formError.set(null);
 
-    const capacity = this.newCapacity() && this.newCapacity()! > 0 ? this.newCapacity() : null;
+    const capacity = this.newCapacity();
+    if (capacity !== null && (!Number.isInteger(capacity) || capacity < 1 || capacity > 50)) {
+      this.formError.set('La capacidad debe ser un número entero entre 1 y 50.');
+      return;
+    }
     let numbers: number[];
     if (this.createMode() === 'many') {
       if (this.fromNumber() < 1 || this.toNumber() < this.fromNumber()) {
@@ -190,13 +194,18 @@ export class TableListComponent implements OnInit {
   async saveEdit(): Promise<void> {
     const table = this.editing();
     if (!table || this.saving()) return;
+    const capacity = this.editCapacity();
+    if (capacity !== null && (!Number.isInteger(capacity) || capacity < 1 || capacity > 50)) {
+      this.formError.set('La capacidad debe ser un número entero entre 1 y 50.');
+      return;
+    }
     this.saving.set(true);
     this.formError.set(null);
     try {
       const updated = await this.tableService.update(table.id, {
         number: this.editNumber(),
         label: this.editLabel().trim() || null,
-        capacity: this.editCapacity() && this.editCapacity()! > 0 ? this.editCapacity() : null,
+        capacity,
       });
       this.tables.set(this.tables().map((t) => (t.id === updated.id ? updated : t)));
       void this.floorEditor()?.refresh();

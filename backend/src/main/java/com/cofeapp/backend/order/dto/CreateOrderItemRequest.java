@@ -1,5 +1,6 @@
 package com.cofeapp.backend.order.dto;
 
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -23,6 +24,7 @@ public class CreateOrderItemRequest {
 
   @NotNull
   @Min(1)
+  @Max(value = 999, message = "La cantidad máxima por línea es 999.")
   private Integer quantity;
 
   @Size(max = 500)

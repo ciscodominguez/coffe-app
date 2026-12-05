@@ -147,11 +147,19 @@ export class CashSessionComponent implements OnInit {
     }
   }
 
+  private isValidAmount(amount: number): boolean {
+    return amount <= 99999999.99 && /^\d+(?:\.\d{1,2})?$/.test(String(amount));
+  }
+
   async openSession(): Promise<void> {
     const locationId = this.resolvedLocationId;
     if (this.opening() || !locationId) return;
     if (this.openingAmount() < 0) {
       this.errorMessage.set('El fondo inicial no puede ser negativo.');
+      return;
+    }
+    if (!this.isValidAmount(this.openingAmount())) {
+      this.errorMessage.set('El importe admite hasta 8 cifras enteras y 2 decimales.');
       return;
     }
     this.opening.set(true);
@@ -178,6 +186,10 @@ export class CashSessionComponent implements OnInit {
     if (this.addingMovement() || !session) return;
     if (this.movementAmount() <= 0) {
       this.movementError.set('Ingresá un monto mayor a 0.');
+      return;
+    }
+    if (!this.isValidAmount(this.movementAmount())) {
+      this.movementError.set('El importe admite hasta 8 cifras enteras y 2 decimales.');
       return;
     }
     if (!this.movementReason().trim()) {
@@ -242,6 +254,12 @@ export class CashSessionComponent implements OnInit {
     const session = this.currentSession();
     if (this.closing() || !session) return;
 
+    const postnetAmount = this.postnetReportedAmount();
+    if (!this.isValidAmount(this.countedCashAmount()) ||
+        (postnetAmount !== null && !this.isValidAmount(postnetAmount))) {
+      this.closeError.set('El importe admite hasta 8 cifras enteras y 2 decimales.');
+      return;
+    }
     const breakdown: DenominationCountLineInput[] = this.denominations
       .map((denomination) => ({ denomination, quantity: this.denominationQuantity(denomination) }))
       .filter((line) => line.quantity > 0);

@@ -1,5 +1,7 @@
 package com.cofeapp.backend.product.dto;
 
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
@@ -14,6 +16,7 @@ public class UpdateProductRequest {
   private String categoryId;
 
   @Size(min = 1, max = 150)
+  @Pattern(regexp = "(?sU).*\\S.*", message = "El nombre no puede estar vacío.")
   private String name;
 
   @Size(max = 500)
@@ -26,6 +29,7 @@ public class UpdateProductRequest {
   private String sku;
 
   @DecimalMin(value = "0.0", inclusive = true, message = "price no puede ser negativo.")
+  @Digits(integer = 8, fraction = 2, message = "El importe admite hasta 8 cifras enteras y 2 decimales.")
   private BigDecimal price;
 
   @Size(max = 500)

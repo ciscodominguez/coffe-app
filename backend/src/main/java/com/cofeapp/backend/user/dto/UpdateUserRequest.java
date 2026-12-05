@@ -1,6 +1,7 @@
 package com.cofeapp.backend.user.dto;
 
 import com.cofeapp.backend.domain.enums.UserRole;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
@@ -20,9 +21,11 @@ public class UpdateUserRequest {
   private String email;
 
   @Size(min = 1, max = 100)
+  @Pattern(regexp = "(?sU).*\\S.*", message = "El nombre no puede estar vacío.")
   private String firstName;
 
   @Size(min = 1, max = 100)
+  @Pattern(regexp = "(?sU).*\\S.*", message = "El nombre no puede estar vacío.")
   private String lastName;
 
   private UserRole role;

@@ -129,21 +129,21 @@ export class ProductListComponent implements OnInit {
 
   readonly createForm = this.fb.nonNullable.group({
     categoryId: ['', [Validators.required]],
-    name: ['', [Validators.required, Validators.minLength(1), Validators.maxLength(150)]],
+    name: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(150)]],
     description: [''],
     ingredients: [''],
     sku: [''],
-    price: [0, [Validators.required, Validators.min(0)]],
+    price: [0, [Validators.required, Validators.min(0), Validators.max(99999999.99), Validators.pattern(/^\d+(?:\.\d{1,2})?$/)]],
     imageUrl: [''],
   });
 
   readonly editForm = this.fb.nonNullable.group({
     categoryId: ['', [Validators.required]],
-    name: ['', [Validators.required, Validators.minLength(1), Validators.maxLength(150)]],
+    name: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(150)]],
     description: [''],
     ingredients: [''],
     sku: [''],
-    price: [0, [Validators.required, Validators.min(0)]],
+    price: [0, [Validators.required, Validators.min(0), Validators.max(99999999.99), Validators.pattern(/^\d+(?:\.\d{1,2})?$/)]],
     imageUrl: [''],
   });
 
