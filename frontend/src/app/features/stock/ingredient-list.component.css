@@ -126,3 +126,29 @@
   margin: 0.25rem 0 0;
   padding-left: 1.25rem;
 }
+
+/* Buscador — mismas clases y estilos que el de Productos (product-list.component.css). */
+.filters {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  max-width: 480px;
+}
+
+.search app-icon {
+  position: absolute;
+  left: 0.85rem;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.search input {
+  padding-left: 2.5rem !important;
+}

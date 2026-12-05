@@ -29,6 +29,21 @@
     <button type="button" [class.active]="tab() === 'catalog'" (click)="tab.set('catalog')">Insumos ({{ ingredients().length }})</button>
   </div>
 
+  @if (ingredients().length > 0 || productLevels().length > 0) {
+    <div class="filters">
+      <div class="search">
+        <app-icon name="search" [size]="18" />
+        <input
+          type="search"
+          placeholder="Buscar insumo…"
+          aria-label="Buscar insumo"
+          [ngModel]="searchTerm()"
+          (ngModelChange)="searchTerm.set($event)"
+        />
+      </div>
+    </div>
+  }
+
   <!-- ============ STOCK ACTUAL ============ -->
   @if (tab() === 'levels') {
     @if (ingredientLevels().length === 0 && productLevels().length === 0) {
@@ -118,7 +133,9 @@
         </div>
       }
 
-      @if (onlyLow() && lowCount() === 0) {
+      @if (searching() && visibleIngredientLevels().length === 0 && visibleProductLevels().length === 0) {
+        <p class="empty-inline">No hay insumos que coincidan con "{{ searchTerm().trim() }}".</p>
+      } @else if (onlyLow() && lowCount() === 0) {
         <p class="empty-inline">¡Nada para reponer! Todo está por encima del mínimo.</p>
       }
     }
@@ -137,25 +154,29 @@
         }
       </app-empty-state>
     } @else {
-      <div class="card list">
-        @for (ingredient of sortedIngredients(); track ingredient.id) {
-          <div class="item" [class.is-inactive]="!ingredient.isActive">
-            <div class="item-text">
-              <strong>{{ ingredient.name }}</strong>
-              <span class="muted small">
-                Se mide en {{ ingredient.unit }} ·
-                {{ ingredient.minStock !== null ? 'aviso debajo de ' + ingredient.minStock : 'sin aviso' }}
-              </span>
+      @if (visibleIngredients().length === 0) {
+        <p class="empty-inline">No hay insumos que coincidan con "{{ searchTerm().trim() }}".</p>
+      } @else {
+        <div class="card list">
+          @for (ingredient of visibleIngredients(); track ingredient.id) {
+            <div class="item" [class.is-inactive]="!ingredient.isActive">
+              <div class="item-text">
+                <strong>{{ ingredient.name }}</strong>
+                <span class="muted small">
+                  Se mide en {{ ingredient.unit }} ·
+                  {{ ingredient.minStock !== null ? 'aviso debajo de ' + ingredient.minStock : 'sin aviso' }}
+                </span>
+              </div>
+              @if (!ingredient.isActive) {
+                <span class="badge">De baja</span>
+              }
+              @if (canManage()) {
+                <button type="button" class="btn btn-ghost btn-sm" (click)="startEdit(ingredient)"><app-icon name="edit" [size]="16" /> Editar</button>
+              }
             </div>
-            @if (!ingredient.isActive) {
-              <span class="badge">De baja</span>
-            }
-            @if (canManage()) {
-              <button type="button" class="btn btn-ghost btn-sm" (click)="startEdit(ingredient)"><app-icon name="edit" [size]="16" /> Editar</button>
-            }
-          </div>
-        }
-      </div>
+          }
+        </div>
+      }
     }
   }
 }
