@@ -386,7 +386,7 @@
                           <span class="line-options">{{ line.optionLabels.join(' · ') }}</span>
                         }
                       </span>
-                      <span class="money">$ {{ line.unitPrice * line.quantity | number: '1.2-2' }}</span>
+                      <span class="money">$ {{ lineSubtotal(line) | number: '1.2-2' }}</span>
                     </li>
                   }
                 </ul>
@@ -450,7 +450,7 @@
                           <app-icon name="plus" [size]="18" />
                         </button>
                       </div>
-                      <span class="review-subtotal money">$ {{ line.unitPrice * line.quantity | number: '1.2-2' }}</span>
+                      <span class="review-subtotal money">$ {{ lineSubtotal(line) | number: '1.2-2' }}</span>
                     </div>
                     @if (line.showNotes || line.notes) {
                       <input

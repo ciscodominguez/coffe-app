@@ -41,30 +41,18 @@ import { EmptyStateComponent } from '../../shared/components/empty-state/empty-s
 import { IconComponent } from '../../shared/components/icon/icon.component';
 import { OptionPickerComponent, PickedOptions } from '../../shared/components/option-picker/option-picker.component';
 import { PaymentDialogComponent } from '../../shared/components/payment-dialog/payment-dialog.component';
-
-/**
- * Línea del carrito en construcción — todavía no es un pedido, así que
- * guarda precio/nombre para mostrarlos. Un mismo producto con opciones
- * distintas (un latte chico y uno grande) son dos líneas: `key` = producto
- * + opciones elegidas.
- */
-interface CartLine {
-  key: string;
-  productId: string;
-  productName: string;
-  /** V11 — opciones elegidas (ids para el backend, nombres para mostrar). */
-  optionIds: string[];
-  optionLabels: string[];
-  /** Precio del producto + extras de las opciones (el backend lo recalcula igual). */
-  unitPrice: number;
-  quantity: number;
-  notes: string;
-  showNotes: boolean;
-}
-
-function lineKey(productId: string, optionIds: string[]): string {
-  return `${productId}|${[...optionIds].sort().join(',')}`;
-}
+import {
+  CartLine,
+  addLine,
+  cartItemCount,
+  cartTotal,
+  decrementLine,
+  incrementLine,
+  lastLineOf,
+  lineSubtotal,
+  quantitiesByProduct,
+  removeLine,
+} from './cart-math';
 
 /** Nunca viaja al backend: solo decide si se exige mesa. */
 type DiningOption = 'DINE_IN' | 'TAKEAWAY' | 'APP';
@@ -311,13 +299,12 @@ export class WaiterOrderComponent implements OnInit, OnDestroy {
     return this.categories().filter((category) => used.has(category.id));
   });
 
-  readonly cartTotal = computed(() => this.cart().reduce((sum, line) => sum + line.unitPrice * line.quantity, 0));
-  readonly cartItemCount = computed(() => this.cart().reduce((sum, line) => sum + line.quantity, 0));
-  private readonly cartQuantities = computed(() => {
-    const map: Record<string, number> = {};
-    for (const line of this.cart()) map[line.productId] = (map[line.productId] ?? 0) + line.quantity;
-    return map;
-  });
+  // Las cuentas del carrito viven en cart-math.ts (funciones puras, con sus tests).
+  readonly cartTotal = computed(() => cartTotal(this.cart()));
+  readonly cartItemCount = computed(() => cartItemCount(this.cart()));
+  private readonly cartQuantities = computed(() => quantitiesByProduct(this.cart()));
+  /** Para el template: subtotal de una línea (precio con opciones × cantidad). */
+  readonly lineSubtotal = lineSubtotal;
 
   readonly sortedOpenOrders = computed(() =>
     [...this.openOrders()].sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
@@ -576,50 +563,28 @@ export class WaiterOrderComponent implements OnInit, OnDestroy {
   }
 
   private addLine(product: ProductResponse, picked: PickedOptions): void {
-    const key = lineKey(product.id, picked.optionIds);
-    const current = this.cart();
-    const index = current.findIndex((line) => line.key === key);
-    if (index === -1) {
-      this.cart.set([
-        ...current,
-        {
-          key,
-          productId: product.id,
-          productName: product.name,
-          optionIds: picked.optionIds,
-          optionLabels: picked.labels,
-          unitPrice: picked.unitPrice,
-          quantity: 1,
-          notes: '',
-          showNotes: false,
-        },
-      ]);
-    } else {
-      this.cart.set(current.map((line, i) => (i === index ? { ...line, quantity: line.quantity + 1 } : line)));
-    }
+    this.cart.set(addLine(this.cart(), product, picked));
   }
 
   incrementLine(key: string): void {
-    this.cart.set(this.cart().map((line) => (line.key === key ? { ...line, quantity: line.quantity + 1 } : line)));
+    this.cart.set(incrementLine(this.cart(), key));
   }
 
   decrementLine(key: string, event?: Event): void {
     event?.stopPropagation();
-    const updated = this.cart()
-      .map((line) => (line.key === key ? { ...line, quantity: line.quantity - 1 } : line))
-      .filter((line) => line.quantity > 0);
+    const updated = decrementLine(this.cart(), key);
     this.cart.set(updated);
     if (updated.length === 0 && this.step() === 3) this.step.set(2);
   }
 
   /** "−" en la tarjeta del producto: resta de la última línea de ese producto que se sumó. */
   decrementProduct(productId: string, event?: Event): void {
-    const last = [...this.cart()].reverse().find((line) => line.productId === productId);
+    const last = lastLineOf(this.cart(), productId);
     if (last) this.decrementLine(last.key, event);
   }
 
   removeLine(key: string): void {
-    this.cart.set(this.cart().filter((line) => line.key !== key));
+    this.cart.set(removeLine(this.cart(), key));
     if (this.cart().length === 0 && this.step() === 3) this.step.set(2);
   }
 
