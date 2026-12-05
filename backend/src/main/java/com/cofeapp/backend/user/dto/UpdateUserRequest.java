@@ -28,6 +28,10 @@ public class UpdateUserRequest {
   @Pattern(regexp = "(?sU).*\\S.*", message = "El nombre no puede estar vacío.")
   private String lastName;
 
+  /** Si viene, solo números (7 u 8), sin puntos. Único dentro del café. */
+  @Pattern(regexp = "^\\d{7,8}$", message = "El DNI tiene que tener 7 u 8 números, sin puntos.")
+  private String dni;
+
   private UserRole role;
 
   private String locationId;

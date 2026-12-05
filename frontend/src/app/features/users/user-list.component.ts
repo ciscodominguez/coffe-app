@@ -1,5 +1,5 @@
 import { Component, OnInit, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { AuthService } from '../../core/services/auth.service';
 import { UserRole, USER_ROLE_LABELS } from '../../core/models/auth.model';
 import { UserResponse } from '../../core/models/user.model';
@@ -8,6 +8,15 @@ import { extractErrorMessage } from '../../core/services/error.util';
 import { ToastService } from '../../core/services/toast.service';
 import { IconComponent, IconName } from '../../shared/components/icon/icon.component';
 import { ModalComponent } from '../../shared/components/modal/modal.component';
+
+/** El backend pide solo números: los puntos se sacan antes de validar y de enviar. */
+const DNI_PATTERN = /^\d{7,8}$/;
+const DNI_ERROR = 'El DNI tiene que tener 7 u 8 números, sin puntos.';
+
+/** "12.345.678" → "12345678". También saca espacios por si lo pegaron así. */
+export function cleanDni(value: string): string {
+  return value.replace(/\./g, '').replace(/\s/g, '');
+}
 
 const ALL_ROLES: UserRole[] = ['OWNER', 'ADMIN', 'SUPERVISOR', 'WAITER', 'KITCHEN'];
 const ADMIN_ASSIGNABLE_ROLES: UserRole[] = ['SUPERVISOR', 'WAITER', 'KITCHEN'];
@@ -57,6 +66,12 @@ export class UserListComponent implements OnInit {
   readonly passwordError = signal<string | null>(null);
   readonly savingPassword = signal(false);
 
+  // ---- C11: cargar o corregir el DNI de alguien (o el propio) ----
+  readonly dniFor = signal<UserResponse | null>(null);
+  readonly dniValue = signal('');
+  readonly dniError = signal<string | null>(null);
+  readonly savingDni = signal(false);
+
   readonly canManage = computed(() => {
     const role = this.authService.user()?.role;
     return role === 'OWNER' || role === 'ADMIN';
@@ -78,6 +93,8 @@ export class UserListComponent implements OnInit {
   readonly form = this.fb.nonNullable.group({
     firstName: ['', [Validators.required]],
     lastName: ['', [Validators.required]],
+    dni: ['', [Validators.required, (control: AbstractControl): ValidationErrors | null =>
+      !control.value || DNI_PATTERN.test(cleanDni(control.value)) ? null : { dni: true }]],
     email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required, Validators.minLength(8)]],
     role: ['WAITER' as UserRole, [Validators.required]],
@@ -104,7 +121,7 @@ export class UserListComponent implements OnInit {
   }
 
   openForm(): void {
-    this.form.reset({ firstName: '', lastName: '', email: '', password: '', role: 'WAITER' });
+    this.form.reset({ firstName: '', lastName: '', dni: '', email: '', password: '', role: 'WAITER' });
     this.formError.set(null);
     this.showForm.set(true);
   }
@@ -118,7 +135,8 @@ export class UserListComponent implements OnInit {
     this.creating.set(true);
     this.formError.set(null);
     try {
-      const created = await this.userService.create(this.form.getRawValue());
+      const value = this.form.getRawValue();
+      const created = await this.userService.create({ ...value, dni: cleanDni(value.dni) });
       this.showForm.set(false);
       await this.reload();
       this.toast.success(`${created.firstName} ya puede entrar con su email y contraseña.`);
@@ -192,6 +210,45 @@ export class UserListComponent implements OnInit {
       this.savingPassword.set(false);
     }
   }
+
+  /**
+   * El DNI lo carga quien gestiona a esa persona, y cada OWNER/ADMIN también
+   * el suyo (el dueño se registra sin DNI). El backend lo deja porque cargar
+   * el DNI no toca rol, contraseña ni estado.
+   */
+  canEditDni(user: UserResponse): boolean {
+    return this.canManage() && user.isActive && (this.isSelf(user) || this.canManageUser(user));
+  }
+
+  openDni(user: UserResponse): void {
+    this.dniFor.set(user);
+    this.dniValue.set(user.dni ?? '');
+    this.dniError.set(null);
+  }
+
+  async saveDni(): Promise<void> {
+    const user = this.dniFor();
+    if (!user || this.savingDni()) return;
+    const dni = cleanDni(this.dniValue());
+    if (!DNI_PATTERN.test(dni)) {
+      this.dniError.set(DNI_ERROR);
+      return;
+    }
+    this.savingDni.set(true);
+    this.dniError.set(null);
+    try {
+      await this.userService.update(user.id, { dni });
+      this.dniFor.set(null);
+      await this.reload();
+      this.toast.success(this.isSelf(user) ? 'Listo, guardamos tu DNI.' : `Listo, guardamos el DNI de ${user.firstName}.`);
+    } catch (error) {
+      this.dniError.set(extractErrorMessage(error, 'No se pudo guardar el DNI.'));
+    } finally {
+      this.savingDni.set(false);
+    }
+  }
+
+  readonly dniErrorMessage = DNI_ERROR;
 
   isSelf(user: UserResponse): boolean {
     return user.id === this.authService.user()?.id;
