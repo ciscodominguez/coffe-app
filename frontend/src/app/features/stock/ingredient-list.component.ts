@@ -62,6 +62,10 @@ export class IngredientListComponent implements OnInit {
   /** Pestañas: el stock de hoy (lo que más se mira) o el catálogo de insumos (lo que se carga una vez). */
   readonly tab = signal<'levels' | 'catalog'>('levels');
   readonly onlyLow = signal(false);
+  /** Buscador por nombre — mismo criterio que el de Productos, pero sin distinguir tildes ni mayúsculas ("azucar" encuentra "Azúcar"). */
+  readonly searchTerm = signal('');
+  private readonly normalizedSearch = computed(() => normalizeText(this.searchTerm().trim()));
+  readonly searching = computed(() => this.normalizedSearch().length > 0);
   /** Unidades típicas — un toque y listo. */
   readonly unitSuggestions: readonly string[] = ['g', 'kg', 'ml', 'l', 'unidad'];
 
@@ -73,11 +77,13 @@ export class IngredientListComponent implements OnInit {
   readonly visibleIngredientLevels = computed(() =>
     [...this.ingredientLevels()]
       .filter((level) => !this.onlyLow() || level.belowMinimum)
+      .filter((level) => this.matchesSearch(level.ingredientName))
       .sort((a, b) => Number(b.belowMinimum) - Number(a.belowMinimum) || a.ingredientName.localeCompare(b.ingredientName)),
   );
   readonly visibleProductLevels = computed(() =>
     [...this.productLevels()]
       .filter((level) => !this.onlyLow() || level.belowMinimum)
+      .filter((level) => this.matchesSearch(level.productName))
       .sort((a, b) => Number(b.belowMinimum) - Number(a.belowMinimum) || a.productName.localeCompare(b.productName)),
   );
 
@@ -103,6 +109,8 @@ export class IngredientListComponent implements OnInit {
   });
 
   readonly sortedIngredients = computed(() => [...this.ingredients()].sort((a, b) => a.name.localeCompare(b.name)));
+  /** Catálogo filtrado por el buscador (la lista completa sigue en {@link sortedIngredients} para la pantalla vacía). */
+  readonly visibleIngredients = computed(() => this.sortedIngredients().filter((ingredient) => this.matchesSearch(ingredient.name)));
 
   readonly createForm = this.fb.nonNullable.group({
     name: ['', [Validators.required, Validators.minLength(1), Validators.maxLength(150)]],
@@ -394,6 +402,11 @@ export class IngredientListComponent implements OnInit {
     }
   }
 
+  private matchesSearch(name: string): boolean {
+    const term = this.normalizedSearch();
+    return !term || normalizeText(name).includes(term);
+  }
+
   /** Mismo criterio que CashSessionComponent/WaiterOrderComponent/KdsBoardComponent — ver el Javadoc de cualquiera de los tres. */
   private async resolveLocationId(): Promise<string> {
     const user = this.authService.user();
@@ -405,4 +418,9 @@ export class IngredientListComponent implements OnInit {
     }
     return locations[0].id;
   }
+}
+
+/** Minúsculas y sin tildes, para comparar "azucar" con "Azúcar". */
+function normalizeText(text: string): string {
+  return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 }
