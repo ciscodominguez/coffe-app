@@ -17,4 +17,6 @@ public interface IngredientRepository extends JpaRepository<Ingredient, String> 
 
   /** Para la pantalla de consulta de niveles — solo insumos vigentes, no dados de baja. */
   List<Ingredient> findAllByIsActiveTrueOrderByNameAsc();
+
+  List<Ingredient> findAllByName(String name);
 }

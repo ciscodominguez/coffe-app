@@ -55,13 +55,8 @@ public class DiscountService {
   }
 
   private void apply(Discount discount, SaveDiscountRequest request) {
-    String name = request.getName().trim();
-    boolean taken =
-        discountRepository.findAllByNameIgnoreCaseScoped(name).stream()
-            .anyMatch(other -> !Objects.equals(other.getId(), discount.getId()));
-    if (taken) {
-      throw new ConflictException("Ya hay un descuento llamado \"" + name + "\".");
-    }
+    String name = request.getName().strip();
+    assertNameAvailable(name, discount.getId());
     if (request.getType() == DiscountType.PERCENTAGE && request.getValue().compareTo(HUNDRED) > 0) {
       throw new BadRequestException("Un descuento en porcentaje no puede pasar del 100%.");
     }
@@ -76,5 +71,16 @@ public class DiscountService {
     return discountRepository
         .findByIdScoped(id)
         .orElseThrow(() -> new NotFoundException("No se encontró el descuento " + id + "."));
+  }
+
+  private void assertNameAvailable(String name, String ownId) {
+    discountRepository.findAllByName(name).stream()
+        .filter(other -> !Objects.equals(other.getId(), ownId))
+        .findFirst()
+        .ifPresent(other -> {
+          String action = Boolean.TRUE.equals(other.getIsActive()) ? "."
+              : " y está de baja. Reactivalo en lugar de crear otro.";
+          throw new ConflictException("Ya existe un descuento llamado «" + name + "»" + action);
+        });
   }
 }
