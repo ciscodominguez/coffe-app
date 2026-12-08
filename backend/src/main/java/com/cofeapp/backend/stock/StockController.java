@@ -3,6 +3,7 @@ package com.cofeapp.backend.stock;
 import com.cofeapp.backend.product.dto.ProductResponse;
 import com.cofeapp.backend.stock.dto.AdjustStockRequest;
 import com.cofeapp.backend.stock.dto.CreateIngredientRequest;
+import com.cofeapp.backend.stock.dto.ForecastRow;
 import com.cofeapp.backend.stock.dto.IngredientResponse;
 import com.cofeapp.backend.stock.dto.IngredientStockLevelResponse;
 import com.cofeapp.backend.stock.dto.IngredientUsageResponse;
@@ -50,6 +51,7 @@ public class StockController {
   private static final String MANAGEMENT = "hasAnyAuthority('OWNER', 'ADMIN', 'SUPERVISOR')";
 
   private final StockService stockService;
+  private final ForecastService forecastService;
 
   // ---- Insumos ----
 
@@ -81,6 +83,17 @@ public class StockController {
   @GetMapping("/ingredients/levels")
   public List<IngredientStockLevelResponse> ingredientLevels(@RequestParam String locationId) {
     return stockService.ingredientLevels(locationId);
+  }
+
+  /** Pronóstico de reposición: días que alcanza cada insumo y cuánto comprar (ver {@code ForecastCalculator}). */
+  @GetMapping("/forecast")
+  @PreAuthorize(MANAGEMENT)
+  public List<ForecastRow> forecast(
+      @RequestParam String locationId,
+      @RequestParam(defaultValue = "28") int windowDays,
+      @RequestParam(defaultValue = "2") int leadDays,
+      @RequestParam(defaultValue = "7") int coverDays) {
+    return forecastService.forecast(locationId, windowDays, leadDays, coverDays);
   }
 
   @PostMapping("/ingredients/{id}/adjust")
