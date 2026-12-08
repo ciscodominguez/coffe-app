@@ -77,15 +77,15 @@ class ForecastTest extends IntegrationTest {
     post(cafe.token(), "/stock/ingredients/" + azucar + "/adjust",
         Map.of("locationId", cafe.locationId(), "newQuantity", new BigDecimal("50"), "reason", "Conteo"), 200);
 
-    // Entrega en 2 días y cobertura de 7: ese día de la semana cae 1 vez (a los 7 días) y se esperan 300 / 4 = 75.
+    // Cada martes se consumen 300 ml (2 lattes). Con entrega en 2 días y cobertura de 7 son 9 días hacia adelante: el martes cae 1 vez.
     JsonNode rows = forecast(cafe, 2, 7, 200);
     JsonNode milk = row(rows, "Leche");
     assertThat(new BigDecimal(milk.get("dailyAverage").asText())).isEqualByComparingTo("42.86"); // 1200 / 28
-    assertThat(milk.get("daysLeft").asInt()).isEqualTo(13); // 100 -> 25 el día 7 -> el día 14 ya no alcanza
-    assertThat(new BigDecimal(milk.get("toBuy").asText())).isEqualByComparingTo("0.00"); // 75 previstos < 100 en stock
+    assertThat(milk.get("daysLeft").asInt()).isEqualTo(6); // sin ventas hasta el martes (día 7), que gasta 300 y no alcanza
+    assertThat(new BigDecimal(milk.get("toBuy").asText())).isEqualByComparingTo("200.00"); // 300 previstos - 100 en stock
 
-    // Con entrega a 7 días y cobertura de 7 caen 2 veces ese día de la semana: 150 - 100 = 50.
-    assertThat(new BigDecimal(row(forecast(cafe, 7, 7, 200), "Leche").get("toBuy").asText())).isEqualByComparingTo("50.00");
+    // Con entrega a 7 días y cobertura de 7 son 14 días: el martes cae 2 veces, 600 - 100 = 500.
+    assertThat(new BigDecimal(row(forecast(cafe, 7, 7, 200), "Leche").get("toBuy").asText())).isEqualByComparingTo("500.00");
 
     // El insumo sin ventas queda "sin consumo" y va al final.
     JsonNode sugar = row(rows, "Azúcar");
