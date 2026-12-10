@@ -1,6 +1,8 @@
 package com.cofeapp.backend.stock;
 
 import com.cofeapp.backend.common.exception.BadRequestException;
+import com.cofeapp.backend.common.excel.XlsxWriter;
+import com.cofeapp.backend.common.excel.XlsxWriter.Cell;
 import com.cofeapp.backend.domain.Order;
 import com.cofeapp.backend.domain.OrderItem;
 import com.cofeapp.backend.domain.OrderItemOption;
@@ -109,6 +111,27 @@ public class ForecastService {
             Comparator.comparing(ForecastRow::daysLeft, Comparator.nullsLast(Comparator.naturalOrder()))
                 .thenComparing(ForecastRow::ingredientName))
         .toList();
+  }
+
+  /** El Excel de la lista de compras: el pronóstico, en el mismo orden de urgencia. */
+  public record ExcelForecast(byte[] content, String fileName) {}
+
+  public ExcelForecast excel(String locationId, int windowDays, int leadDays, int coverDays) {
+    List<ForecastRow> rows = forecast(locationId, windowDays, leadDays, coverDays);
+    XlsxWriter book = new XlsxWriter();
+    XlsxWriter.Sheet sheet = book.sheet("Lista de compras").widths(32, 10, 14, 24, 18, 14);
+    sheet.header("Insumo", "Unidad", "Stock actual", "Consumo diario promedio", "Días que alcanza", "Comprar");
+    for (ForecastRow row : rows) {
+      sheet.row(
+          Cell.text(row.ingredientName()),
+          Cell.text(row.unit()),
+          Cell.decimal(row.currentStock()),
+          Cell.decimal(row.dailyAverage()),
+          row.daysLeft() == null ? Cell.text("Sin consumo") : Cell.integer(row.daysLeft()),
+          Cell.decimal(row.toBuy()));
+    }
+    String fileName = "lista-de-compras-" + LocalDate.now(clock.withZone(ReportService.DEFAULT_ZONE)) + ".xlsx";
+    return new ExcelForecast(book.toBytes(), fileName);
   }
 
   /** Insumo -> día -> cantidad consumida, de los pedidos entregados de la ventana (sin contar hoy). */
