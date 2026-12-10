@@ -5,15 +5,22 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.cofeapp.backend.report.ReportService;
 import com.cofeapp.backend.support.IntegrationTest;
 import com.fasterxml.jackson.databind.JsonNode;
+import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.http.HttpHeaders;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /** Pronóstico de reposición de punta a punta: ventas por API, fechas movidas en la base y el endpoint. */
 @DisplayName("Pronóstico de reposición (endpoint)")
@@ -108,5 +115,28 @@ class ForecastTest extends IntegrationTest {
     get(cafe.token(), "/stock/forecast?locationId=" + cafe.locationId() + "&windowDays=28&leadDays=2&coverDays=999", 400);
     get(mozo.token(), "/stock/forecast?locationId=" + cafe.locationId() + "&windowDays=28&leadDays=2&coverDays=7", 403);
     assertThat(forecast(cafe, 2, 7, 200)).isEmpty();
+  }
+
+  @Test
+  @DisplayName("El Excel de la lista de compras es un .xlsx con el encabezado y los insumos; un mozo no lo baja")
+  void excel() throws Exception {
+    Tenant cafe = newBusiness();
+    Staff mozo = newStaff(cafe, "WAITER");
+    post(cafe.token(), "/stock/ingredients", Map.of("name", "Leche", "unit", "ml"), 201);
+    String url = "/stock/forecast.xlsx?locationId=" + cafe.locationId();
+
+    MvcResult result = mvc.perform(MockMvcRequestBuilders.get(url).header(HttpHeaders.AUTHORIZATION, "Bearer " + cafe.token())).andReturn();
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    assertThat(result.getResponse().getContentType()).contains("spreadsheetml");
+    assertThat(result.getResponse().getHeader(HttpHeaders.CONTENT_DISPOSITION)).contains("attachment", "lista-de-compras", ".xlsx");
+    StringBuilder content = new StringBuilder();
+    try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(result.getResponse().getContentAsByteArray()))) {
+      ZipEntry entry;
+      while ((entry = zip.getNextEntry()) != null) content.append(new String(zip.readAllBytes(), StandardCharsets.UTF_8));
+    }
+    assertThat(content.toString()).contains("Comprar", "Días que alcanza", "Leche", "Sin consumo");
+
+    MvcResult denied = mvc.perform(MockMvcRequestBuilders.get(url).header(HttpHeaders.AUTHORIZATION, "Bearer " + mozo.token())).andReturn();
+    assertThat(denied.getResponse().getStatus()).isEqualTo(403);
   }
 }
