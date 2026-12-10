@@ -3,6 +3,7 @@ import { ProductResponse } from '../models/product.model';
 import {
   AdjustStockInput,
   CreateIngredientInput,
+  ForecastRow,
   IngredientResponse,
   IngredientStockLevelResponse,
   IngredientUsageResponse,
@@ -31,6 +32,15 @@ export class StockService {
 
   updateIngredient(id: string, input: UpdateIngredientInput): Promise<IngredientResponse> {
     return this.api.patch<IngredientResponse>(`/stock/ingredients/${id}`, input);
+  }
+
+  /** Lista de compras: lo vendido en las últimas 4 semanas, con la entrega en `leadDays` días y la compra cubriendo `coverDays`. */
+  forecast(locationId: string, leadDays: number, coverDays: number): Promise<ForecastRow[]> {
+    return this.api.get<ForecastRow[]>('/stock/forecast', { locationId, windowDays: 28, leadDays, coverDays });
+  }
+
+  forecastExcel(locationId: string, leadDays: number, coverDays: number): Promise<Blob> {
+    return this.api.getBlob('/stock/forecast.xlsx', { locationId, windowDays: 28, leadDays, coverDays });
   }
 
   ingredientUsage(id: string): Promise<IngredientUsageResponse> {
