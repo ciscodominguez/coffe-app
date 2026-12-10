@@ -7,6 +7,7 @@
   </div>
   @if (canManage()) {
     <div class="page-actions">
+      <a routerLink="/insumos/compras" class="btn btn-secondary"><app-icon name="list" /> Lista de compras</a>
       <button type="button" class="btn btn-primary" (click)="tab.set('catalog'); toggleCreateForm()">
         <app-icon name="plus" /> Nuevo insumo
       </button>

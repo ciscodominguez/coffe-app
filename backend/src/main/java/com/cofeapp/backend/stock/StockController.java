@@ -14,6 +14,10 @@ import com.cofeapp.backend.stock.dto.UpdateIngredientRequest;
 import com.cofeapp.backend.stock.dto.UpdateProductStockConfigRequest;
 import jakarta.validation.Valid;
 import java.util.List;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -94,6 +98,21 @@ public class StockController {
       @RequestParam(defaultValue = "2") int leadDays,
       @RequestParam(defaultValue = "7") int coverDays) {
     return forecastService.forecast(locationId, windowDays, leadDays, coverDays);
+  }
+
+  /** La misma lista de compras, para bajar como Excel. */
+  @GetMapping("/forecast.xlsx")
+  @PreAuthorize(MANAGEMENT)
+  public ResponseEntity<byte[]> forecastExcel(
+      @RequestParam String locationId,
+      @RequestParam(defaultValue = "28") int windowDays,
+      @RequestParam(defaultValue = "2") int leadDays,
+      @RequestParam(defaultValue = "7") int coverDays) {
+    ForecastService.ExcelForecast file = forecastService.excel(locationId, windowDays, leadDays, coverDays);
+    return ResponseEntity.ok()
+        .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+        .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(file.fileName()).build().toString())
+        .body(file.content());
   }
 
   @PostMapping("/ingredients/{id}/adjust")

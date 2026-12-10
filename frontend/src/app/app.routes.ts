@@ -157,6 +157,13 @@ export const routes: Routes = [
           import('./features/catalog/option-group-list.component').then((m) => m.OptionGroupListComponent),
       },
       {
+        path: 'insumos/compras',
+        // Lista de compras (C37): usa el pronóstico, que es solo de gerencia.
+        canActivate: [roleGuard(['OWNER', 'ADMIN', 'SUPERVISOR'])],
+        loadComponent: () =>
+          import('./features/stock/shopping-list/shopping-list.component').then((m) => m.ShoppingListComponent),
+      },
+      {
         path: 'insumos',
         // Bloque D (ítems 12/13) — "gerencia carga, todos consultan": sin
         // roleGuard a propósito, mismo criterio que /productos (WAITER/

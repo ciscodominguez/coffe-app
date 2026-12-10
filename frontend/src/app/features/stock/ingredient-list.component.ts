@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { LocationService } from '../../core/services/business.service';
 import {
@@ -47,7 +48,7 @@ import { ModalComponent } from '../../shared/components/modal/modal.component';
  */
 @Component({
     selector: 'app-ingredient-list',
-    imports: [CommonModule, FormsModule, ReactiveFormsModule, IconComponent, ModalComponent, EmptyStateComponent],
+    imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink, IconComponent, ModalComponent, EmptyStateComponent],
     templateUrl: './ingredient-list.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './ingredient-list.component.css'
