@@ -19,4 +19,6 @@ public interface CategoryRepository extends JpaRepository<Category, String> {
   Optional<Category> findByIdScoped(@Param("id") String id);
 
   List<Category> findAllByOrderByDisplayOrderAscNameAsc();
+
+  List<Category> findAllByName(String name);
 }

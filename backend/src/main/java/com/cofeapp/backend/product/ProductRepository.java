@@ -29,4 +29,8 @@ public interface ProductRepository extends JpaRepository<Product, String> {
   List<Product> findAllByOrderByNameAsc();
 
   List<Product> findAllByCategoryIdOrderByNameAsc(String categoryId);
+
+  List<Product> findAllByName(String name);
+
+  List<Product> findAllBySku(String sku);
 }

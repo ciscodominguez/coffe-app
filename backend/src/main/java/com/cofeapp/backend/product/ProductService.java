@@ -1,12 +1,14 @@
 package com.cofeapp.backend.product;
 
 import com.cofeapp.backend.category.CategoryRepository;
+import com.cofeapp.backend.common.exception.ConflictException;
 import com.cofeapp.backend.common.exception.NotFoundException;
 import com.cofeapp.backend.domain.Product;
 import com.cofeapp.backend.product.dto.CreateProductRequest;
 import com.cofeapp.backend.product.dto.ProductResponse;
 import com.cofeapp.backend.product.dto.UpdateProductRequest;
 import java.util.List;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,10 +44,14 @@ public class ProductService {
 
     Product product = new Product();
     product.setCategoryId(request.getCategoryId());
-    product.setName(request.getName().strip());
+    String name = request.getName().strip();
+    assertNameAvailable(name, null);
+    product.setName(name);
     product.setDescription(request.getDescription());
     product.setIngredients(request.getIngredients());
-    product.setSku(request.getSku());
+    String sku = normalizeSku(request.getSku());
+    assertSkuAvailable(sku, null);
+    product.setSku(sku);
     product.setPrice(request.getPrice());
     product.setImageUrl(request.getImageUrl());
 
@@ -60,10 +66,18 @@ public class ProductService {
       assertCategoryExists(request.getCategoryId());
       product.setCategoryId(request.getCategoryId());
     }
-    if (request.getName() != null) product.setName(request.getName().strip());
+    if (request.getName() != null) {
+      String name = request.getName().strip();
+      assertNameAvailable(name, id);
+      product.setName(name);
+    }
     if (request.getDescription() != null) product.setDescription(request.getDescription());
     if (request.getIngredients() != null) product.setIngredients(request.getIngredients());
-    if (request.getSku() != null) product.setSku(request.getSku());
+    if (request.getSku() != null) {
+      String sku = normalizeSku(request.getSku());
+      assertSkuAvailable(sku, id);
+      product.setSku(sku);
+    }
     if (request.getPrice() != null) product.setPrice(request.getPrice());
     if (request.getImageUrl() != null) product.setImageUrl(request.getImageUrl());
     if (request.getIsActive() != null) product.setIsActive(request.getIsActive());
@@ -94,5 +108,32 @@ public class ProductService {
     return productRepository
         .findByIdScoped(id)
         .orElseThrow(() -> new NotFoundException("No se encontró el producto " + id + "."));
+  }
+
+  private void assertNameAvailable(String name, String ownId) {
+    productRepository.findAllByName(name).stream()
+        .filter(other -> !Objects.equals(other.getId(), ownId))
+        .findFirst()
+        .ifPresent(other -> {
+          String action = Boolean.TRUE.equals(other.getIsActive()) ? "."
+              : " y está de baja. Reactivalo en lugar de crear otro.";
+          throw new ConflictException("Ya existe un producto llamado «" + name + "»" + action);
+        });
+  }
+
+  private static String normalizeSku(String sku) {
+    return sku == null || sku.isBlank() ? null : sku.strip();
+  }
+
+  private void assertSkuAvailable(String sku, String ownId) {
+    if (sku == null) return;
+    productRepository.findAllBySku(sku).stream()
+        .filter(other -> !Objects.equals(other.getId(), ownId))
+        .findFirst()
+        .ifPresent(other -> {
+          String action = Boolean.TRUE.equals(other.getIsActive()) ? "."
+              : " y está de baja. Reactivalo en lugar de crear otro.";
+          throw new ConflictException("Ya existe un producto con el SKU «" + sku + "»" + action);
+        });
   }
 }
