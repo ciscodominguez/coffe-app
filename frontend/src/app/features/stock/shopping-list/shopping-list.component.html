@@ -1,0 +1,105 @@
+<div class="page-header">
+  <div class="page-title">
+    <h1>Lista de compras</h1>
+    <p class="page-subtitle">Calculado con lo que vendiste las últimas 4 semanas.</p>
+  </div>
+  <div class="page-actions">
+    <a routerLink="/insumos" class="btn btn-secondary"><app-icon name="arrow-left" /> Volver a insumos</a>
+    <button type="button" class="btn btn-primary" [disabled]="downloading() || loading() || !inputsValid() || rows().length === 0" (click)="download()">
+      @if (downloading()) {
+        <span class="spinner"></span> Armando el Excel…
+      } @else {
+        <app-icon name="arrow-right" class="down" /> Descargar Excel
+      }
+    </button>
+  </div>
+</div>
+
+<section class="card params">
+  <div class="card-body params-body">
+    <div class="field">
+      <label for="lead-days">Días hasta que llega el pedido</label>
+      <input id="lead-days" type="number" min="0" max="30" step="1" [ngModel]="leadDays()" (ngModelChange)="leadDays.set($event)" />
+    </div>
+    <div class="field">
+      <label for="cover-days">Días que tiene que cubrir la compra</label>
+      <input id="cover-days" type="number" min="0" max="60" step="1" [ngModel]="coverDays()" (ngModelChange)="coverDays.set($event)" />
+    </div>
+    <button type="button" class="btn btn-primary" [disabled]="loading() || !inputsValid()" (click)="calculate()">
+      <app-icon name="refresh" /> Calcular
+    </button>
+  </div>
+  @if (!inputsValid()) {
+    <p class="field-error params-error">La entrega va de 0 a 30 días y la cobertura de 0 a 60, en días enteros.</p>
+  }
+</section>
+
+@if (errorMessage(); as err) {
+  <div class="alert alert-danger"><app-icon name="alert" /><div class="alert-body">{{ err }}</div></div>
+} @else if (loading()) {
+  <div class="loading"><span class="spinner"></span> Calculando…</div>
+} @else if (rows().length === 0) {
+  <app-empty-state
+    icon="box"
+    title="Todavía no hay insumos"
+    text="Cargá los insumos y su stock, y a medida que vendas vas a ver acá cuánto comprar."
+  />
+} @else {
+  <p class="summary">
+    @if (toBuyCount() > 0) {
+      Hay <strong>{{ toBuyCount() }}</strong> {{ toBuyCount() === 1 ? 'insumo' : 'insumos' }} para comprar.
+    } @else {
+      No hace falta comprar nada por ahora.
+    }
+  </p>
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Insumo</th>
+          <th class="num">Stock actual</th>
+          <th class="num">Consumo diario</th>
+          <th class="num">Días que alcanza</th>
+          <th class="num">Comprar</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.ingredientId) {
+          <tr [class]="'urgency-' + urgency(row)">
+            <td>{{ row.ingredientName }}</td>
+            <td class="num">{{ row.currentStock | number: '1.0-2' }} {{ row.unit }}</td>
+            <td class="num">{{ row.dailyAverage | number: '1.0-2' }} {{ row.unit }}</td>
+            <td class="num">
+              @switch (urgency(row)) {
+                @case ('none') {
+                  <span class="badge">Sin consumo</span>
+                }
+                @case ('critical') {
+                  <span class="badge badge-danger">{{ row.daysLeft }} {{ row.daysLeft === 1 ? 'día' : 'días' }}</span>
+                }
+                @case ('soon') {
+                  <span class="badge badge-warning">{{ row.daysLeft }} días</span>
+                }
+                @default {
+                  <span class="badge badge-success">{{ row.daysLeft }} días</span>
+                }
+              }
+            </td>
+            <td class="num">
+              @if (row.toBuy > 0) {
+                <strong>{{ row.toBuy | number: '1.0-2' }} {{ row.unit }}</strong>
+              } @else {
+                <span class="muted">—</span>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <p class="legend">
+    <span class="badge badge-danger">Rojo</span> no llega hasta que entre el pedido ·
+    <span class="badge badge-warning">Ámbar</span> llega con menos de 3 días de margen ·
+    <span class="badge badge-success">Verde</span> alcanza de sobra.
+  </p>
+}

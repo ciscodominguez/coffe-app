@@ -1,0 +1,51 @@
+.params {
+  margin-bottom: 1.25rem;
+}
+
+.params-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: flex-end;
+}
+
+.params-body .field {
+  flex: 1 1 220px;
+  max-width: 320px;
+}
+
+.params-error {
+  padding: 0 1rem 1rem;
+  margin: 0;
+}
+
+.summary {
+  margin: 0 0 0.75rem;
+  color: var(--text-muted);
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.legend {
+  margin: 0.9rem 0 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+tr.urgency-critical td:first-child {
+  box-shadow: inset 3px 0 0 var(--danger);
+}
+
+tr.urgency-soon td:first-child {
+  box-shadow: inset 3px 0 0 var(--warning, #d97706);
+}
+
+.down {
+  transform: rotate(90deg);
+}

@@ -117,3 +117,18 @@ export interface UpdateProductStockConfigInput {
   minStock?: number | null;
   recipeItems?: RecipeItemInput[];
 }
+
+/**
+ * Espejo de {@code stock/dto/ForecastRow.java} — una fila de la lista de
+ * compras: cuánto hay, cuánto se consume por día en promedio, cuántos días
+ * alcanza (`null` = sin consumo) y cuánto comprar.
+ */
+export interface ForecastRow {
+  ingredientId: string;
+  ingredientName: string;
+  unit: string;
+  currentStock: number;
+  dailyAverage: number;
+  daysLeft: number | null;
+  toBuy: number;
+}
